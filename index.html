@@ -1707,7 +1707,7 @@
 
   function csvText(withBalance) {
     const header = ["Fecha", "Tipo", "Categoría", "Descripción", "Monto", "Método de pago", "Saldo acumulado"];
-    const rows = withBalance.map((e) => [e.fecha, e.tipo, e.categoria, e.descripcion, e.monto.toFixed(2), e.metodo, e.saldo.toFixed(2)]);
+    const rows = withBalance.map((e) => [e.fecha, e.tipo, e.categoria, e.descripcion, (e.tipo === "Gasto" ? -e.monto : e.monto).toFixed(2), e.metodo, e.saldo.toFixed(2)]);
     return [header, ...rows].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
   }
 

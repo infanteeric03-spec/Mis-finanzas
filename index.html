@@ -130,6 +130,13 @@
       -webkit-appearance: none; appearance: none; min-height: 38px; line-height: 20px;
     }
     .fecha-monto #montoInput { text-align: right; }
+    /* Fecha centrada y hora a la derecha (en Android el valor se pinta en ::-webkit-date-and-time-value) */
+    .fecha-monto #fechaInput { text-align: center; }
+    .fecha-monto #fechaInput::-webkit-date-and-time-value { text-align: center; }
+    .fecha-monto #fechaInput::-webkit-datetime-edit { margin: 0 auto; }
+    .fecha-monto #horaInput { text-align: right; }
+    .fecha-monto #horaInput::-webkit-date-and-time-value { text-align: right; }
+    .fecha-monto #horaInput::-webkit-datetime-edit { margin-left: auto; }
   }
   /* En pantallas táctiles el selector se abre tocando el campo: el icono sobra y roba ancho */
   @media (max-width: 560px) and (pointer: coarse) {

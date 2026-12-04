@@ -494,8 +494,8 @@
         <div class="card form-card" id="formCard">
           <div class="edit-banner" id="autoGastoBanner" style="display:none;">
             <span>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
-              Pago detectado: revisa la categoría y pulsa Registrar
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+              <span id="autoGastoBannerText">Pago detectado: revisa la categoría y pulsa Registrar</span>
             </span>
             <button class="icon-btn" id="cancelAutoGastoBtn" aria-label="Descartar">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -1605,6 +1605,7 @@
     $("notaWrap").style.display = "none";
     $("excluirPrevisionInput").checked = false;
     $("autoGastoBanner").style.display = "none";
+    pagoPendMostrado = false;
     $("formCard").classList.remove("editing");
     $("editBanner").style.display = "none";
     $("submitBtn").classList.remove("editing-mode");
@@ -1613,6 +1614,8 @@
   }
 
   function startEdit(entry) {
+    $("autoGastoBanner").style.display = "none";
+    pagoPendMostrado = false;
     editingId = entry.id;
     setTipo(entry.tipo);
     $("fechaInput").value = entry.fecha;
@@ -1699,10 +1702,17 @@
     }
     // El registro ya se guardó; si falla el refresco/gráficos, no se muestra como error de guardado.
     const wasEditing = !!editingId;
+    const eraPagoPend = !wasEditing && pagoPendMostrado;
     try {
       await autoAddSugerenciaSiNueva(tipo, categoria, descripcion);
       await refreshAndRender();
-      resetForm();
+      if (eraPagoPend) {
+        pagoPendMostrado = true; // por si el refresco lo hubiera limpiado
+        if (!avanzarPagoPend()) resetForm();
+      } else {
+        resetForm();
+        if (leerPagosPend().length) mostrarSiguientePagoPend();
+      }
       showToast(wasEditing ? "Cambios guardados" : "Hecho");
     } catch (err) {
       console.warn("Guardado correcto, pero falló el refresco de la vista:", err);
@@ -2901,7 +2911,10 @@
   $("tabBtnGraficos").addEventListener("click", () => switchTab("graficos"));
   $("btnGasto").addEventListener("click", () => setTipo("Gasto"));
   $("btnAporte").addEventListener("click", () => setTipo("Aporte"));
-  $("cancelEditBtn").addEventListener("click", resetForm);
+  $("cancelEditBtn").addEventListener("click", () => {
+    resetForm();
+    if (leerPagosPend().length) mostrarSiguientePagoPend();
+  });
   $("submitBtn").addEventListener("click", saveEntry);
 
   function downloadCsvFile() {
@@ -4060,26 +4073,117 @@
     return isFinite(n) ? Math.round(n * 100) / 100 : NaN;
   }
 
-  function aplicarGastoDesdeURL() {
+  // Cola de pagos pendientes de registrar (persistente en este dispositivo).
+  // Llegan por enlace:
+  //   ?pendientes=1,49|IKEA%20FOOD|04/12/2026 11:56;3,50|BAR%20PEPE
+  //     (importe|comercio|fecha y hora opcional, separados por ";")
+  //   ?gasto=3,50&desc=Mercadona   (un solo pago, formato anterior)
+  const PAGOS_PEND_KEY = "mf_pagos_pendientes";
+  let pagoPendMostrado = false; // el formulario muestra ahora el primer pago de la cola
+
+  function leerPagosPend() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(PAGOS_PEND_KEY) || "[]");
+      return Array.isArray(arr) ? arr.filter((p) => p && p.monto > 0) : [];
+    } catch (e) { return []; }
+  }
+  function guardarPagosPend(arr) {
+    try {
+      if (arr.length) localStorage.setItem(PAGOS_PEND_KEY, JSON.stringify(arr));
+      else localStorage.removeItem(PAGOS_PEND_KEY);
+    } catch (e) {}
+  }
+
+  // "04/12/2026 11:56", "2026-12-04 11:56", "4-12-2026" ... -> { fecha: "YYYY-MM-DD", hora: "HH:MM" }
+  function fechaHoraDesdeTexto(raw) {
+    const t = String(raw || "").trim();
+    if (!t) return {};
+    let fecha = null;
+    let m = t.match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);
+    if (m) fecha = [m[1], m[2], m[3]];
+    else if ((m = t.match(/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/))) fecha = [m[3].length === 2 ? "20" + m[3] : m[3], m[2], m[1]];
+    const out = {};
+    if (fecha) {
+      const [y, mo, d] = fecha.map(Number);
+      if (y > 2000 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) out.fecha = `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    }
+    const h = t.match(/(?:^|\s|T)(\d{1,2}):(\d{2})/);
+    if (h && +h[1] < 24 && +h[2] < 60) out.hora = `${String(+h[1]).padStart(2, "0")}:${h[2]}`;
+    return out;
+  }
+
+  function pagosDesdeURL() {
     const params = new URLSearchParams(location.search);
-    if (!params.has("gasto")) return;
-    const monto = importeDesdeTexto(params.get("gasto"));
-    const desc = (params.get("desc") || "").trim().slice(0, 120);
-    const metodo = params.get("metodo");
-    // Limpiar la URL para que recargar no vuelva a rellenar el formulario
-    try { history.replaceState(null, "", location.pathname); } catch (e) {}
-    if (!(monto > 0)) return;
+    const nuevos = [];
+    if (params.has("pendientes")) {
+      String(params.get("pendientes") || "").split(";").forEach((item) => {
+        const [imp, desc, fh] = item.split("|");
+        const monto = importeDesdeTexto(imp);
+        if (!(monto > 0)) return;
+        nuevos.push({ monto, desc: (desc || "").trim().slice(0, 120), ...fechaHoraDesdeTexto(fh) });
+      });
+    }
+    if (params.has("gasto")) {
+      const monto = importeDesdeTexto(params.get("gasto"));
+      if (monto > 0) {
+        const metodo = params.get("metodo");
+        nuevos.push({
+          monto,
+          desc: (params.get("desc") || "").trim().slice(0, 120),
+          metodo: ["Efectivo", "Tarjeta", "Transferencia"].includes(metodo) ? metodo : undefined,
+        });
+      }
+    }
+    // Limpiar la URL para que recargar no vuelva a añadir los mismos pagos
+    if (params.has("pendientes") || params.has("gasto")) {
+      try { history.replaceState(null, "", location.pathname); } catch (e) {}
+    }
+    return nuevos;
+  }
+
+  function mostrarSiguientePagoPend() {
+    const cola = leerPagosPend();
+    pagoPendMostrado = false;
+    if (!cola.length) { $("autoGastoBanner").style.display = "none"; return false; }
+    const p = cola[0];
     resetForm();
     switchTab("registro");
     setTipo("Gasto");
-    $("montoInput").value = monto.toFixed(2);
-    if (desc) $("descripcionInput").value = desc;
-    if (metodo && ["Efectivo", "Tarjeta", "Transferencia"].includes(metodo)) $("metodoInput").value = metodo;
+    $("montoInput").value = p.monto.toFixed(2);
+    if (p.desc) $("descripcionInput").value = p.desc;
+    if (p.fecha) $("fechaInput").value = p.fecha;
+    if (p.hora) $("horaInput").value = p.hora;
+    $("metodoInput").value = p.metodo || "Tarjeta";
     refrescarSelectorPersonalizado($("metodoInput"));
+    $("autoGastoBannerText").textContent = cola.length > 1
+      ? `Pago pendiente 1 de ${cola.length}: revisa la categoría y pulsa Registrar`
+      : "Pago detectado: revisa la categoría y pulsa Registrar";
     $("autoGastoBanner").style.display = "flex";
+    pagoPendMostrado = true;
     try { $("formCard").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+    return true;
   }
-  $("cancelAutoGastoBtn").addEventListener("click", resetForm);
+
+  // Quita de la cola el pago que se estaba mostrando (registrado o descartado) y pasa al siguiente
+  function avanzarPagoPend() {
+    if (!pagoPendMostrado) return false;
+    const cola = leerPagosPend();
+    cola.shift();
+    guardarPagosPend(cola);
+    pagoPendMostrado = false;
+    return mostrarSiguientePagoPend();
+  }
+
+  function aplicarGastoDesdeURL() {
+    const nuevos = pagosDesdeURL();
+    if (nuevos.length) guardarPagosPend([...leerPagosPend(), ...nuevos]);
+    mostrarSiguientePagoPend();
+  }
+
+  $("cancelAutoGastoBtn").addEventListener("click", () => {
+    if (!avanzarPagoPend()) resetForm();
+    else showToast("Pago descartado");
+  });
 
   (async function load() {
     ["metodoInput", "filterRango", "progMetodoInput", "progFrecuenciaInput"].forEach((id) => {

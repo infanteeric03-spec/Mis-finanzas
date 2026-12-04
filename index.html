@@ -114,7 +114,12 @@
     width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
     font-size: 14px; color: var(--ink); background: var(--paper);
   }
-  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  /* En móvil, Fecha/Hora y Monto no caben bien lado a lado (sobre todo con
+     el tamaño de texto del sistema aumentado): se apilan a ancho completo. */
+  @media (max-width: 560px) {
+    .two-col.fecha-monto { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  }
 
   #submitBtn {
     margin-top: 6px; width: 100%; background: var(--ink); color: var(--paper); border: none;
@@ -502,12 +507,12 @@
             </button>
           </div>
 
-          <div class="two-col">
+          <div class="two-col fecha-monto">
             <div class="field">
               <label>Fecha</label>
               <div style="display:flex; gap:6px; align-items:center;">
                 <input type="date" id="fechaInput" style="flex:1; min-width:0;" />
-                <input type="time" id="horaInput" style="width:88px; flex-shrink:0; font-size:12.5px; padding:8px 6px;" />
+                <input type="time" id="horaInput" style="width:120px; flex-shrink:0;" />
               </div>
             </div>
             <div class="field">

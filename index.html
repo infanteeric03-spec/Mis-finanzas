@@ -120,9 +120,15 @@
   @media (max-width: 560px) {
     .two-col.fecha-monto { grid-template-columns: minmax(0, 1fr) 72px; gap: 5px; }
     .fecha-monto label { white-space: nowrap; }
-    .fecha-monto input { font-size: 13px !important; padding: 8px 5px !important; }
+    .fecha-monto input { font-size: 13px !important; padding: 8px 5px !important; min-height: 38px; box-sizing: border-box; }
     .fecha-monto .field > div { gap: 5px !important; }
-    .fecha-monto #horaInput { width: 58px !important; }
+    .fecha-monto #horaInput { width: 64px !important; }
+    /* Android dibuja una flecha ⌄ dentro de los campos de fecha/hora que roba
+       ancho: sin la apariencia nativa el texto cabe y el selector se sigue
+       abriendo al tocar el campo. */
+    .fecha-monto input[type="date"], .fecha-monto input[type="time"] {
+      -webkit-appearance: none; appearance: none; min-height: 38px; line-height: 20px;
+    }
     .fecha-monto #montoInput { text-align: right; }
   }
   /* En pantallas táctiles el selector se abre tocando el campo: el icono sobra y roba ancho */

@@ -495,7 +495,7 @@
           <div class="edit-banner" id="autoGastoBanner" style="display:none;">
             <span>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
-              <span id="autoGastoBannerText">Pago detectado: revisa la categoría y pulsa Registrar</span>
+              <span id="autoGastoBannerText">Pago detectado: elige categoría y descripción y pulsa Registrar</span>
             </span>
             <button class="icon-btn" id="cancelAutoGastoBtn" aria-label="Descartar">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -4176,14 +4176,18 @@
     switchTab("registro");
     setTipo("Gasto");
     $("montoInput").value = p.monto.toFixed(2);
-    if (p.desc) $("descripcionInput").value = p.desc;
+    // El comercio va a la nota: la descripción la eliges tú (p. ej. "Supermercado")
+    if (p.desc) {
+      $("notaInput").value = p.desc;
+      $("notaWrap").style.display = "block";
+    }
     if (p.fecha) $("fechaInput").value = p.fecha;
     if (p.hora) $("horaInput").value = p.hora;
     $("metodoInput").value = p.metodo || "Tarjeta";
     refrescarSelectorPersonalizado($("metodoInput"));
     $("autoGastoBannerText").textContent = cola.length > 1
-      ? `Pago pendiente 1 de ${cola.length}: revisa la categoría y pulsa Registrar`
-      : "Pago detectado: revisa la categoría y pulsa Registrar";
+      ? `Pago pendiente 1 de ${cola.length}: elige categoría y descripción y pulsa Registrar`
+      : "Pago detectado: elige categoría y descripción y pulsa Registrar";
     $("autoGastoBanner").style.display = "flex";
     pagoPendMostrado = true;
     try { $("formCard").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}

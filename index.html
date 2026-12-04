@@ -4167,6 +4167,28 @@
     return nuevos;
   }
 
+  // Memoria por comercio: busca el último gasto registrado en ese comercio
+  // (comercio guardado en la nota) y propone su categoría y descripción.
+  function normComercio(t) {
+    return String(t || "").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^A-Z0-9]+/g, " ").trim();
+  }
+  function memoriaComercio(comercio) {
+    const m = normComercio(comercio);
+    if (!m) return null;
+    const validas = new Set((categorias.Gasto || []).map((c) => c.nombre));
+    const gastos = entries.filter((e) => e.tipo === "Gasto" && validas.has(e.categoria));
+    for (let i = gastos.length - 1; i >= 0; i--) {
+      const n = normComercio(gastos[i].nota);
+      if (n && (n === m || n.startsWith(m + " "))) return { categoria: gastos[i].categoria, descripcion: gastos[i].descripcion };
+    }
+    // Pagos antiguos en los que el comercio se guardó como descripción: solo aprovechamos la categoría
+    for (let i = gastos.length - 1; i >= 0; i--) {
+      if (normComercio(gastos[i].descripcion) === m) return { categoria: gastos[i].categoria };
+    }
+    return null;
+  }
+
   function mostrarSiguientePagoPend() {
     const cola = leerPagosPend();
     pagoPendMostrado = false;
@@ -4185,9 +4207,15 @@
     if (p.hora) $("horaInput").value = p.hora;
     $("metodoInput").value = p.metodo || "Tarjeta";
     refrescarSelectorPersonalizado($("metodoInput"));
-    $("autoGastoBannerText").textContent = cola.length > 1
-      ? `Pago pendiente 1 de ${cola.length}: elige categoría y descripción y pulsa Registrar`
-      : "Pago detectado: elige categoría y descripción y pulsa Registrar";
+    const recuerdo = p.desc ? memoriaComercio(p.desc) : null;
+    if (recuerdo) {
+      setCategoriaSeleccionada(recuerdo.categoria);
+      if (recuerdo.descripcion) $("descripcionInput").value = recuerdo.descripcion;
+    }
+    const prefijo = cola.length > 1 ? `Pago pendiente 1 de ${cola.length}` : "Pago detectado";
+    $("autoGastoBannerText").textContent = recuerdo
+      ? `${prefijo}: propuesta según tu último pago en este comercio. Revisa y pulsa Registrar`
+      : `${prefijo}: elige categoría y descripción y pulsa Registrar`;
     $("autoGastoBanner").style.display = "flex";
     pagoPendMostrado = true;
     try { $("formCard").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
@@ -4223,9 +4251,9 @@
     populateCategorias();
     $("fechaInput").value = todayISO();
     $("horaInput").value = nowHHMM();
-    aplicarGastoDesdeURL();
     $("movementsList").innerHTML = '<p class="empty-msg">Cargando…</p>';
     await refreshAndRender();
+    aplicarGastoDesdeURL(); // tras cargar los movimientos, para poder usar la memoria por comercio
     try {
       await fetchProgramados();
       renderPendientesBanner();

@@ -4189,6 +4189,42 @@
     return null;
   }
 
+  // Propuesta de la IA (función sugerir-categoria de Supabase, con Gemini) para comercios nuevos
+  let iaPeticion = 0;
+  function aplicarPropuestaIA(ia, prefijo, catAntes) {
+    const validas = (categorias.Gasto || []).map((c) => c.nombre);
+    if (!ia || !validas.includes(ia.categoria)) return false;
+    // si mientras esperaba ya cambiaste la categoría a mano, se respeta tu elección
+    if (catAntes === undefined || $("categoriaInput").value === catAntes) setCategoriaSeleccionada(ia.categoria);
+    if (ia.descripcion && !$("descripcionInput").value.trim()) $("descripcionInput").value = ia.descripcion;
+    $("autoGastoBannerText").textContent = `${prefijo}: comercio nuevo, propuesta de la IA. Revisa y pulsa Registrar`;
+    return true;
+  }
+  async function pedirPropuestaIA(p, prefijo) {
+    const miPeticion = ++iaPeticion;
+    const textoAntes = $("autoGastoBannerText").textContent;
+    const catAntes = $("categoriaInput").value;
+    $("autoGastoBannerText").textContent = `${prefijo}: comercio nuevo, buscando propuesta…`;
+    let ia = null;
+    try {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 15000);
+      const res = await fetch(SUPABASE_URL + "/functions/v1/sugerir-categoria", {
+        method: "POST", headers: SB_HEADERS, body: JSON.stringify({ comercio: p.desc }), signal: ctl.signal,
+      });
+      clearTimeout(t);
+      if (res.ok) ia = await res.json();
+    } catch (e) { /* sin propuesta: se queda como estaba */ }
+    // Si mientras tanto se pasó a otro pago o se cerró, no tocar nada
+    if (miPeticion !== iaPeticion || !pagoPendMostrado) return;
+    const cola = leerPagosPend();
+    if (ia && ia.categoria && cola[0] && cola[0].desc === p.desc && cola[0].monto === p.monto) {
+      cola[0].ia = { categoria: ia.categoria, descripcion: ia.descripcion || "" };
+      guardarPagosPend(cola);
+    }
+    if (!aplicarPropuestaIA(ia, prefijo, catAntes)) $("autoGastoBannerText").textContent = textoAntes;
+  }
+
   function mostrarSiguientePagoPend() {
     const cola = leerPagosPend();
     pagoPendMostrado = false;
@@ -4216,6 +4252,11 @@
     $("autoGastoBannerText").textContent = recuerdo
       ? `${prefijo}: propuesta según tu último pago en este comercio. Revisa y pulsa Registrar`
       : `${prefijo}: elige categoría y descripción y pulsa Registrar`;
+    // Comercio nuevo: pedir propuesta a la IA (si la memoria no lo conoce y no se había pedido ya)
+    if (!recuerdo && p.desc) {
+      if (p.ia) aplicarPropuestaIA(p.ia, prefijo);
+      else pedirPropuestaIA(p, prefijo);
+    }
     $("autoGastoBanner").style.display = "flex";
     pagoPendMostrado = true;
     try { $("formCard").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}

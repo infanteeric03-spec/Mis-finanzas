@@ -115,10 +115,19 @@
     font-size: 14px; color: var(--ink); background: var(--paper);
   }
   .two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
-  /* En móvil, Fecha/Hora y Monto no caben bien lado a lado (sobre todo con
-     el tamaño de texto del sistema aumentado): se apilan a ancho completo. */
+  /* En móvil, Fecha + Hora + Monto en una sola fila: la hora y el monto
+     compactos y la fecha se queda con el resto del ancho. */
   @media (max-width: 560px) {
-    .two-col.fecha-monto { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .two-col.fecha-monto { grid-template-columns: minmax(0, 1fr) 72px; gap: 5px; }
+    .fecha-monto label { white-space: nowrap; }
+    .fecha-monto input { font-size: 13px !important; padding: 8px 5px !important; }
+    .fecha-monto .field > div { gap: 5px !important; }
+    .fecha-monto #horaInput { width: 58px !important; }
+    .fecha-monto #montoInput { text-align: right; }
+  }
+  /* En pantallas táctiles el selector se abre tocando el campo: el icono sobra y roba ancho */
+  @media (max-width: 560px) and (pointer: coarse) {
+    .fecha-monto input::-webkit-calendar-picker-indicator { display: none; }
   }
 
   #submitBtn {
@@ -512,7 +521,7 @@
               <label>Fecha</label>
               <div style="display:flex; gap:6px; align-items:center;">
                 <input type="date" id="fechaInput" style="flex:1; min-width:0;" />
-                <input type="time" id="horaInput" style="width:120px; flex-shrink:0;" />
+                <input type="time" id="horaInput" style="width:88px; flex-shrink:0; font-size:12.5px; padding:8px 6px;" />
               </div>
             </div>
             <div class="field">

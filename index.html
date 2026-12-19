@@ -508,6 +508,7 @@
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
             </button>
           </div>
+          <p id="autoGastoCambio" style="display:none; margin:-4px 0 12px; font-size:12.5px; color:var(--ink-soft);"></p>
           <div class="edit-banner" id="editBanner" style="display:none;">
             <span>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
@@ -1612,6 +1613,7 @@
     $("notaWrap").style.display = "none";
     $("excluirPrevisionInput").checked = false;
     $("autoGastoBanner").style.display = "none";
+    $("autoGastoCambio").style.display = "none";
     pagoPendMostrado = false;
     $("formCard").classList.remove("editing");
     $("editBanner").style.display = "none";
@@ -4091,7 +4093,7 @@
   function leerPagosPend() {
     try {
       const arr = JSON.parse(localStorage.getItem(PAGOS_PEND_KEY) || "[]");
-      return Array.isArray(arr) ? arr.filter((p) => p && p.monto > 0) : [];
+      return Array.isArray(arr) ? arr.filter((p) => p && (p.monto > 0 || p.montoOrig > 0)) : [];
     } catch (e) { return []; }
   }
   function guardarPagosPend(arr) {
@@ -4150,10 +4152,13 @@
     const nuevos = [];
     if (params.has("pendientes")) {
       String(params.get("pendientes") || "").split(";").forEach((item) => {
-        const [imp, desc, fh] = item.split("|");
+        const [imp, desc, fh, mon] = item.split("|");
         const monto = importeDesdeTexto(imp);
         if (!(monto > 0)) return;
-        nuevos.push({ monto, desc: (desc || "").trim().slice(0, 120), ...fechaHoraDesdeTexto(fh) });
+        const moneda = normMoneda(mon);
+        const pago = { monto, desc: (desc || "").trim().slice(0, 120), ...fechaHoraDesdeTexto(fh) };
+        if (moneda) { pago.moneda = moneda; pago.montoOrig = monto; pago.monto = 0; } // el importe en euros se calcula al mostrarlo
+        nuevos.push(pago);
       });
     }
     if (params.has("gasto")) {
@@ -4232,20 +4237,89 @@
     if (!aplicarPropuestaIA(ia, prefijo, catAntes)) $("autoGastoBannerText").textContent = textoAntes;
   }
 
+  // --- Pagos en otra moneda (p. ej. DOP): se convierten a euros con el cambio del día ---
+  // Devuelve el código ISO si NO es euro; "" si es euro o no viene.
+  function normMoneda(raw) {
+    const t = String(raw || "").trim().toUpperCase();
+    if (!t || t === "€" || t === "EUR") return "";
+    const sim = { "US$": "USD", "$": "USD", "£": "GBP", "RD$": "DOP" };
+    if (sim[t]) return sim[t];
+    return /^[A-Z]{3}$/.test(t) ? t : "";
+  }
+  const CAMBIO_KEY = "mf_tipos_cambio";
+  function cambioGuardado(moneda) {
+    try { const c = JSON.parse(localStorage.getItem(CAMBIO_KEY) || "{}")[moneda]; return c && c.por_euro > 0 ? c : null; } catch (e) { return null; }
+  }
+  function guardarCambio(moneda, por_euro) {
+    try {
+      const c = JSON.parse(localStorage.getItem(CAMBIO_KEY) || "{}");
+      c[moneda] = { por_euro, at: Date.now() };
+      localStorage.setItem(CAMBIO_KEY, JSON.stringify(c));
+    } catch (e) {}
+  }
+  async function obtenerCambio(moneda) {
+    const guardado = cambioGuardado(moneda);
+    if (guardado && Date.now() - guardado.at < 6 * 3600 * 1000) return guardado.por_euro;
+    try {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 12000);
+      const res = await fetch(SUPABASE_URL + "/functions/v1/tipo-cambio", {
+        method: "POST", headers: SB_HEADERS, body: JSON.stringify({ moneda }), signal: ctl.signal,
+      });
+      clearTimeout(t);
+      if (res.ok) {
+        const j = await res.json();
+        if (j.por_euro > 0) { guardarCambio(moneda, j.por_euro); return j.por_euro; }
+      }
+    } catch (e) {}
+    return guardado ? guardado.por_euro : null; // sin conexión: el último cambio conocido
+  }
+  const fmtOrig = (n) => n.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
+  async function convertirPagoPend(p, prefijo) {
+    const textoAntes = $("autoGastoBannerText").textContent;
+    const textoCalc = `${prefijo}: pago en ${p.moneda}, calculando el importe en euros…`;
+    $("autoGastoBannerText").textContent = textoCalc;
+    const por_euro = await obtenerCambio(p.moneda);
+    const cola = leerPagosPend();
+    const sigue = pagoPendMostrado && cola[0] && cola[0].montoOrig === p.montoOrig && cola[0].desc === p.desc && cola[0].moneda === p.moneda;
+    if (!sigue) return;
+    if (!por_euro) {
+      $("autoGastoBannerText").textContent = `${prefijo}: no se pudo obtener el cambio de ${p.moneda}. Escribe el importe en euros`;
+      return;
+    }
+    const eur = Math.round((p.montoOrig / por_euro) * 100) / 100;
+    cola[0].monto = eur; cola[0].porEuro = por_euro;
+    guardarPagosPend(cola);
+    if (!$("montoInput").value.trim()) $("montoInput").value = eur.toFixed(2);
+    // solo restaurar si nadie (p. ej. la propuesta de la IA) ha cambiado el aviso mientras tanto
+    if ($("autoGastoBannerText").textContent === textoCalc) $("autoGastoBannerText").textContent = textoAntes;
+    mostrarAvisoCambio(cola[0]);
+  }
+  function mostrarAvisoCambio(p) {
+    const el = $("autoGastoCambio");
+    if (!p || !p.moneda) { el.style.display = "none"; return; }
+    el.textContent = p.porEuro
+      ? `${fmtOrig(p.montoOrig)} ${p.moneda} ≈ ${fmtOrig(p.monto)} € (1 € = ${fmtOrig(p.porEuro)} ${p.moneda}). Es aproximado: si tu banco cobra otra cantidad, corrígela.`
+      : `Pago de ${fmtOrig(p.montoOrig)} ${p.moneda}.`;
+    el.style.display = "block";
+  }
+
   function mostrarSiguientePagoPend() {
     const cola = leerPagosPend();
     pagoPendMostrado = false;
-    if (!cola.length) { $("autoGastoBanner").style.display = "none"; return false; }
+    if (!cola.length) { $("autoGastoBanner").style.display = "none"; $("autoGastoCambio").style.display = "none"; return false; }
     const p = cola[0];
     resetForm();
     switchTab("registro");
     setTipo("Gasto");
-    $("montoInput").value = p.monto.toFixed(2);
+    $("montoInput").value = p.monto > 0 ? p.monto.toFixed(2) : "";
     // El comercio va a la nota: la descripción la eliges tú (p. ej. "Supermercado")
-    if (p.desc) {
-      $("notaInput").value = p.desc;
+    const nota = [p.desc, p.moneda ? `${fmtOrig(p.montoOrig)} ${p.moneda}` : ""].filter(Boolean).join(" · ");
+    if (nota) {
+      $("notaInput").value = nota;
       $("notaWrap").style.display = "block";
     }
+    mostrarAvisoCambio(p);
     if (p.fecha) $("fechaInput").value = p.fecha;
     if (p.hora) $("horaInput").value = p.hora;
     $("metodoInput").value = p.metodo || "Tarjeta";
@@ -4259,6 +4333,7 @@
     $("autoGastoBannerText").textContent = recuerdo
       ? `${prefijo}: propuesta según tu último pago en este comercio. Revisa y pulsa Registrar`
       : `${prefijo}: elige categoría y descripción y pulsa Registrar`;
+    if (p.moneda && !(p.monto > 0)) convertirPagoPend(p, prefijo);
     // Comercio nuevo: pedir propuesta a la IA (si la memoria no lo conoce y no se había pedido ya)
     if (!recuerdo && p.desc) {
       if (p.ia) aplicarPropuestaIA(p.ia, prefijo);

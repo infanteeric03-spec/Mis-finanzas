@@ -201,6 +201,14 @@
   .detail-row.full { grid-column: 1 / -1; }
   .detail-row .detail-label { font-size: 11px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.4px; font-weight: 600; }
   .detail-row .detail-value { font-size: 14.5px; color: var(--ink); overflow-wrap: break-word; }
+  .ubic-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--ink-soft); }
+  .ubic-row .ubic-texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ubic-btn { background: none; border: 1px solid var(--line); border-radius: 7px; padding: 4px 9px; font-size: 12px; color: var(--ink); cursor: pointer; white-space: nowrap; }
+  .detail-mapa { grid-column: 1 / -1; }
+  .detail-mapa a.mapa-link { display: block; position: relative; height: 170px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--paper); color: inherit; text-decoration: none; }
+  .detail-mapa .mapa-canvas { position: absolute; inset: 0; z-index: 0; }
+  .detail-mapa .mapa-hint { position: absolute; right: 8px; top: 8px; z-index: 500; background: rgba(255,255,255,0.92); border-radius: 6px; padding: 3px 8px; font-size: 11.5px; font-weight: 600; color: var(--ink); }
+  .detail-mapa .mapa-fallback { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--ink-soft); padding: 0 12px; text-align: center; }
   .movement-row .amount { font-size: 14px; font-weight: 700; }
   .movement-row .amount.gasto { color: var(--rust); }
   .movement-row .amount.aporte { color: var(--sage); }
@@ -584,6 +592,12 @@
               <option selected>Tarjeta</option>
               <option>Transferencia</option>
             </select>
+            <div class="ubic-row">
+              <span>📍</span>
+              <span class="ubic-texto" id="ubicTexto">Sin ubicación</span>
+              <button type="button" class="ubic-btn" id="ubicActualBtn">Usar mi ubicación actual</button>
+              <button type="button" class="ubic-btn" id="ubicQuitarBtn" style="display:none;" aria-label="Quitar ubicación">✕</button>
+            </div>
           </div>
 
           <button id="submitBtn">
@@ -1174,13 +1188,13 @@
     const res = await fetch(TABLE_URL + "?select=*&order=fecha.asc,hora.asc,id.asc", { headers: SB_HEADERS });
     if (!res.ok) throw new Error("fetch failed: " + res.status + " " + (await res.text()));
     const rows = await res.json();
-    return rows.map((r) => ({ id: r.id, fecha: r.fecha, hora: r.hora, tipo: r.tipo, categoria: r.categoria, descripcion: r.descripcion, monto: Number(r.monto), metodo: r.metodo, nota: r.nota || "", excluirPrevision: !!r.excluir_prevision }));
+    return rows.map((r) => ({ id: r.id, fecha: r.fecha, hora: r.hora, tipo: r.tipo, categoria: r.categoria, descripcion: r.descripcion, monto: Number(r.monto), metodo: r.metodo, nota: r.nota || "", excluirPrevision: !!r.excluir_prevision, lat: r.lat ?? null, lon: r.lon ?? null, direccion: r.direccion || "" }));
   }
   async function insertEntry(entry) {
     const res = await fetch(TABLE_URL, {
       method: "POST",
       headers: { ...SB_HEADERS, Prefer: "return=representation" },
-      body: JSON.stringify({ fecha: entry.fecha, hora: entry.hora, tipo: entry.tipo, categoria: entry.categoria, descripcion: entry.descripcion, monto: entry.monto, metodo: entry.metodo, nota: entry.nota || null, excluir_prevision: !!entry.excluirPrevision }),
+      body: JSON.stringify({ fecha: entry.fecha, hora: entry.hora, tipo: entry.tipo, categoria: entry.categoria, descripcion: entry.descripcion, monto: entry.monto, metodo: entry.metodo, nota: entry.nota || null, excluir_prevision: !!entry.excluirPrevision, lat: entry.lat ?? null, lon: entry.lon ?? null, direccion: entry.direccion || null }),
     });
     if (!res.ok) throw new Error("insert failed: " + res.status + " " + (await res.text()));
   }
@@ -1188,7 +1202,7 @@
     const res = await fetch(TABLE_URL + "?id=eq." + id, {
       method: "PATCH",
       headers: SB_HEADERS,
-      body: JSON.stringify({ fecha: entry.fecha, hora: entry.hora, tipo: entry.tipo, categoria: entry.categoria, descripcion: entry.descripcion, monto: entry.monto, metodo: entry.metodo, nota: entry.nota || null, excluir_prevision: !!entry.excluirPrevision }),
+      body: JSON.stringify({ fecha: entry.fecha, hora: entry.hora, tipo: entry.tipo, categoria: entry.categoria, descripcion: entry.descripcion, monto: entry.monto, metodo: entry.metodo, nota: entry.nota || null, excluir_prevision: !!entry.excluirPrevision, lat: entry.lat ?? null, lon: entry.lon ?? null, direccion: entry.direccion || null }),
     });
     if (!res.ok) throw new Error("update failed: " + res.status + " " + (await res.text()));
   }
@@ -1601,6 +1615,78 @@
     populateCategorias();
   }
 
+  // --- Ubicación del movimiento (pagos detectados o "Usar mi ubicación actual") ---
+  let formUbic = null; // { lat, lon, direccion }
+  const fmtCoord = (u) => `${u.lat.toFixed(5)}, ${u.lon.toFixed(5)}`;
+  function setFormUbic(u) {
+    formUbic = u && isFinite(u.lat) && isFinite(u.lon) ? u : null;
+    $("ubicTexto").textContent = formUbic ? (formUbic.direccion || fmtCoord(formUbic)) : "Sin ubicación";
+    $("ubicTexto").title = $("ubicTexto").textContent;
+    $("ubicQuitarBtn").style.display = formUbic ? "inline-block" : "none";
+    $("ubicActualBtn").style.display = formUbic ? "none" : "inline-block";
+  }
+  // "18.47,-69.88", "18,47 -69,88", "18,4723,-69,8812"... -> { lat, lon }
+  function coordsDesdeTexto(raw) {
+    let t = String(raw || "").trim();
+    if (!t) return null;
+    try { t = decodeURIComponent(t); } catch (e) {}
+    // Formato con punto decimal en cualquier sitio del texto (también un enlace de Google Maps)
+    const m = t.match(/(-?\d{1,2}\.\d+)\s*[,;\s\/]\s*(-?\d{1,3}\.\d+)/);
+    if (m) t = m[1] + "," + m[2];
+    let nums;
+    if (t.includes(".")) nums = t.split(/[\s,;\/]+/).filter(Boolean);
+    else {
+      const partes = t.split(/[\s;\/]+/).filter(Boolean);
+      if (partes.length === 2) nums = partes.map((x) => x.replace(",", "."));
+      else {
+        const c = t.split(",");
+        nums = c.length === 4 ? [c[0] + "." + c[1], c[2] + "." + c[3]] : c;
+      }
+    }
+    if (!nums || nums.length < 2) return null;
+    const lat = parseFloat(nums[0]), lon = parseFloat(nums[1]);
+    if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180 || (lat === 0 && lon === 0)) return null;
+    return { lat, lon };
+  }
+  // Dirección legible a partir de coordenadas (OpenStreetMap / Nominatim)
+  async function direccionDesdeCoords(lat, lon) {
+    try {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 10000);
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=es&lat=${lat}&lon=${lon}`, { signal: ctl.signal });
+      clearTimeout(t);
+      if (!res.ok) return "";
+      const j = await res.json();
+      const a = j.address || {};
+      const calle = [a.road || a.pedestrian || a.footway, a.house_number].filter(Boolean).join(" ");
+      const lugar = a.city || a.town || a.village || a.suburb || a.county || "";
+      const corta = [a.amenity || a.shop || "", calle, lugar].filter(Boolean).join(", ");
+      return (corta || j.display_name || "").slice(0, 160);
+    } catch (e) { return ""; }
+  }
+  async function completarDireccionForm() {
+    const u = formUbic;
+    if (!u || u.direccion) return;
+    $("ubicTexto").textContent = fmtCoord(u) + " · buscando dirección…";
+    const d = await direccionDesdeCoords(u.lat, u.lon);
+    if (formUbic !== u) return; // cambió mientras tanto
+    u.direccion = d;
+    setFormUbic(u);
+  }
+  $("ubicQuitarBtn").addEventListener("click", () => setFormUbic(null));
+  $("ubicActualBtn").addEventListener("click", () => {
+    if (!navigator.geolocation) { showError("Este dispositivo no permite obtener la ubicación."); return; }
+    $("ubicTexto").textContent = "Obteniendo ubicación…";
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { setFormUbic({ lat: pos.coords.latitude, lon: pos.coords.longitude, direccion: "" }); completarDireccionForm(); },
+      (err) => {
+        setFormUbic(formUbic);
+        showError(err && err.code === 1 ? "Sin permiso de ubicación: actívalo para esta app en los ajustes del móvil." : "No se pudo obtener la ubicación. Inténtalo de nuevo.");
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+    );
+  });
+
   function resetForm() {
     editingId = null;
     setTipo("Gasto");
@@ -1612,6 +1698,7 @@
     $("notaInput").value = "";
     $("notaWrap").style.display = "none";
     $("excluirPrevisionInput").checked = false;
+    setFormUbic(null);
     $("autoGastoBanner").style.display = "none";
     $("autoGastoCambio").style.display = "none";
     pagoPendMostrado = false;
@@ -1636,6 +1723,7 @@
     $("notaInput").value = entry.nota || "";
     $("notaWrap").style.display = entry.nota ? "block" : "none";
     $("excluirPrevisionInput").checked = !!entry.excluirPrevision;
+    setFormUbic(entry.lat != null && entry.lon != null ? { lat: entry.lat, lon: entry.lon, direccion: entry.direccion || "" } : null);
     $("formCard").classList.add("editing");
     $("editBanner").style.display = "flex";
     $("submitBtn").classList.add("editing-mode");
@@ -1695,7 +1783,8 @@
     const metodo = $("metodoInput").value;
     const nota = $("notaInput").value.trim();
     const excluirPrevision = $("excluirPrevisionInput").checked;
-    const entry = { fecha, hora, tipo, categoria, descripcion, monto: val, metodo, nota, excluirPrevision };
+    const entry = { fecha, hora, tipo, categoria, descripcion, monto: val, metodo, nota, excluirPrevision,
+      lat: formUbic ? formUbic.lat : null, lon: formUbic ? formUbic.lon : null, direccion: formUbic ? formUbic.direccion || "" : "" };
     showError(null);
     $("submitBtn").disabled = true;
     try {
@@ -2953,14 +3042,71 @@
       ["Método de pago", entry.metodo],
     ];
     if (entry.nota) rows.push(["Nota", entry.nota]);
-    const anchoCompleto = new Set(["Descripción", "Nota"]);
+    const tieneUbic = entry.lat != null && entry.lon != null;
+    if (tieneUbic) rows.push(["Ubicación", entry.direccion || `${Number(entry.lat).toFixed(5)}, ${Number(entry.lon).toFixed(5)}`]);
+    const anchoCompleto = new Set(["Descripción", "Nota", "Ubicación"]);
     $("detailContent").innerHTML = rows.map(([label, value]) => `
       <div class="detail-row${anchoCompleto.has(label) ? " full" : ""}">
         <span class="detail-label">${escapeHtml(label)}</span>
         <span class="detail-value">${escapeHtml(String(value))}</span>
       </div>
-    `).join("");
+    `).join("") + (tieneUbic ? `
+      <div class="detail-mapa">
+        <a class="mapa-link" href="${escapeHtml(enlaceMapa(entry))}"${enlaceMapa(entry).startsWith("geo:") ? "" : ' target="_blank" rel="noopener"'}>
+          <div class="mapa-fallback">Cargando mapa…</div>
+          <div class="mapa-canvas" id="detailMapa"></div>
+          <span class="mapa-hint">Abrir en mapas ↗</span>
+        </a>
+      </div>` : "");
     $("detailModal").classList.add("open");
+    if (tieneUbic) pintarMapa("detailMapa", Number(entry.lat), Number(entry.lon));
+  }
+
+  // Al tocar el mapa: en Android, "geo:" abre el selector de apps de mapas instaladas
+  function enlaceMapa(e) {
+    const lat = Number(e.lat), lon = Number(e.lon);
+    const etiqueta = encodeURIComponent((e.nota || e.descripcion || "Movimiento").split(" · ")[0].slice(0, 60));
+    if (/Android/i.test(navigator.userAgent)) return `geo:${lat},${lon}?q=${lat},${lon}(${etiqueta})`;
+    if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) return `https://maps.apple.com/?ll=${lat},${lon}&q=${etiqueta}`;
+    return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=18/${lat}/${lon}`;
+  }
+  // Leaflet + OpenStreetMap, cargado solo cuando hace falta
+  let leafletCargando = null;
+  function cargarLeaflet() {
+    if (window.L) return Promise.resolve(window.L);
+    if (leafletCargando) return leafletCargando;
+    leafletCargando = new Promise((ok, ko) => {
+      const css = document.createElement("link");
+      css.rel = "stylesheet";
+      css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css";
+      document.head.appendChild(css);
+      const js = document.createElement("script");
+      js.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";
+      js.onload = () => ok(window.L);
+      js.onerror = () => { leafletCargando = null; ko(new Error("leaflet")); };
+      document.head.appendChild(js);
+    });
+    return leafletCargando;
+  }
+  let mapaDetalle = null;
+  async function pintarMapa(id, lat, lon) {
+    const cont = $(id);
+    if (!cont) return;
+    try {
+      const L = await cargarLeaflet();
+      if (!document.body.contains(cont)) return;
+      if (mapaDetalle) { try { mapaDetalle.remove(); } catch (e) {} mapaDetalle = null; }
+      mapaDetalle = L.map(cont, { zoomControl: false, attributionControl: true, dragging: false, scrollWheelZoom: false,
+        doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, tap: false }).setView([lat, lon], 17);
+      mapaDetalle.attributionControl.setPrefix(false);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(mapaDetalle);
+      L.circleMarker([lat, lon], { radius: 9, color: "#fff", weight: 3, fillColor: "#A6543A", fillOpacity: 1 }).addTo(mapaDetalle);
+      cont.previousElementSibling && (cont.previousElementSibling.style.display = "none");
+      setTimeout(() => mapaDetalle && mapaDetalle.invalidateSize(), 250);
+    } catch (e) {
+      const fb = cont.previousElementSibling;
+      if (fb) fb.textContent = "No se pudo cargar el mapa. Toca para abrirlo en tu app de mapas.";
+    }
   }
   $("closeDetailModal").addEventListener("click", () => $("detailModal").classList.remove("open"));
   $("detailModal").addEventListener("click", (e) => { if (e.target === $("detailModal")) $("detailModal").classList.remove("open"); });
@@ -4152,11 +4298,13 @@
     const nuevos = [];
     if (params.has("pendientes")) {
       String(params.get("pendientes") || "").split(";").forEach((item) => {
-        const [imp, desc, fh, mon] = item.split("|");
+        const [imp, desc, fh, mon, ubic] = item.split("|");
         const monto = importeDesdeTexto(imp);
         if (!(monto > 0)) return;
         const moneda = normMoneda(mon);
         const pago = { monto, desc: (desc || "").trim().slice(0, 120), ...fechaHoraDesdeTexto(fh) };
+        const coords = coordsDesdeTexto(ubic);
+        if (coords) { pago.lat = coords.lat; pago.lon = coords.lon; }
         if (moneda) { pago.moneda = moneda; pago.montoOrig = monto; pago.monto = 0; } // el importe en euros se calcula al mostrarlo
         nuevos.push(pago);
       });
@@ -4304,6 +4452,18 @@
     el.style.display = "block";
   }
 
+  async function completarDireccionPend(p) {
+    const u = formUbic;
+    $("ubicTexto").textContent = fmtCoord(u) + " · buscando dirección…";
+    const d = await direccionDesdeCoords(p.lat, p.lon);
+    const cola = leerPagosPend();
+    if (d && cola[0] && cola[0].lat === p.lat && cola[0].lon === p.lon && cola[0].desc === p.desc) {
+      cola[0].direccion = d;
+      guardarPagosPend(cola);
+    }
+    if (formUbic === u) { u.direccion = d; setFormUbic(u); }
+  }
+
   function mostrarSiguientePagoPend() {
     const cola = leerPagosPend();
     pagoPendMostrado = false;
@@ -4320,6 +4480,10 @@
       $("notaWrap").style.display = "block";
     }
     mostrarAvisoCambio(p);
+    if (p.lat != null && p.lon != null) {
+      setFormUbic({ lat: p.lat, lon: p.lon, direccion: p.direccion || "" });
+      if (!p.direccion) completarDireccionPend(p);
+    }
     if (p.fecha) $("fechaInput").value = p.fecha;
     if (p.hora) $("horaInput").value = p.hora;
     $("metodoInput").value = p.metodo || "Tarjeta";

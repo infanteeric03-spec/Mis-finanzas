@@ -1080,6 +1080,12 @@
           <label>Hora de registro</label>
           <input type="time" id="progHoraInput" value="08:00" />
         </div>
+        <div class="ubic-row" style="margin-top:0;">
+          <span>📍</span>
+          <span class="ubic-texto" id="progUbicTexto">Sin ubicación</span>
+          <button type="button" class="ubic-btn" id="progUbicActualBtn">Usar mi ubicación actual</button>
+          <button type="button" class="ubic-btn" id="progUbicQuitarBtn" style="display:none;" aria-label="Quitar ubicación">✕</button>
+        </div>
         <span id="progError" style="font-size:12px; color:var(--rust); display:none;"></span>
         <button type="button" id="progSaveBtn" style="background:var(--ink); color:var(--paper); border:none; border-radius:9px; padding:10px 0; font-weight:600; font-size:14px; cursor:pointer;">
           Guardar
@@ -1381,7 +1387,7 @@
         if (!p) return;
         btn.disabled = true;
         try {
-          await insertEntry({ fecha: p.proxima_fecha, hora: p.hora, tipo: p.tipo, categoria: p.categoria, descripcion: p.nombre, monto: Number(p.monto), metodo: p.metodo, nota: p.nota || "" });
+          await insertEntry({ fecha: p.proxima_fecha, hora: p.hora, tipo: p.tipo, categoria: p.categoria, descripcion: p.nombre, monto: Number(p.monto), metodo: p.metodo, nota: p.nota || "", ...ubicDeProg(p) });
           const siguiente = nextOccurrence(p.frecuencia, p.dia, p.mes, p.proxima_fecha, false);
           const seAcabo = p.fecha_fin && siguiente > p.fecha_fin;
           await updateProgramado(id, seAcabo ? { proxima_fecha: siguiente, activo: false } : { proxima_fecha: siguiente });
@@ -1681,18 +1687,47 @@
     setFormUbic(u);
   }
   $("ubicQuitarBtn").addEventListener("click", () => setFormUbic(null));
-  $("ubicActualBtn").addEventListener("click", () => {
-    if (!navigator.geolocation) { showError("Este dispositivo no permite obtener la ubicación."); return; }
-    $("ubicTexto").textContent = "Obteniendo ubicación…";
+  // Obtiene la ubicación actual del móvil; ok({lat, lon}) o ko(mensaje)
+  function pedirUbicacionActual(ok, ko) {
+    if (!navigator.geolocation) { ko("Este dispositivo no permite obtener la ubicación."); return; }
     navigator.geolocation.getCurrentPosition(
-      (pos) => { setFormUbic({ lat: pos.coords.latitude, lon: pos.coords.longitude, direccion: "" }); completarDireccionForm(); },
-      (err) => {
-        setFormUbic(formUbic);
-        showError(err && err.code === 1 ? "Sin permiso de ubicación: actívalo para esta app en los ajustes del móvil." : "No se pudo obtener la ubicación. Inténtalo de nuevo.");
-      },
+      (pos) => ok({ lat: pos.coords.latitude, lon: pos.coords.longitude, direccion: "" }),
+      (err) => ko(err && err.code === 1 ? "Sin permiso de ubicación: actívalo para esta app en los ajustes del móvil." : "No se pudo obtener la ubicación. Inténtalo de nuevo."),
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
     );
+  }
+  $("ubicActualBtn").addEventListener("click", () => {
+    $("ubicTexto").textContent = "Obteniendo ubicación…";
+    pedirUbicacionActual(
+      (u) => { setFormUbic(u); completarDireccionForm(); },
+      (msg) => { setFormUbic(formUbic); showError(msg); }
+    );
   });
+
+  // Ubicación del gasto programado (se copia a cada movimiento que genere)
+  let progUbic = null;
+  function setProgUbic(u) {
+    progUbic = u && isFinite(u.lat) && isFinite(u.lon) ? u : null;
+    $("progUbicTexto").textContent = progUbic ? (progUbic.direccion || fmtCoord(progUbic)) : "Sin ubicación";
+    $("progUbicTexto").title = $("progUbicTexto").textContent;
+    $("progUbicQuitarBtn").style.display = progUbic ? "inline-block" : "none";
+    $("progUbicActualBtn").style.display = progUbic ? "none" : "inline-block";
+  }
+  $("progUbicQuitarBtn").addEventListener("click", () => setProgUbic(null));
+  $("progUbicActualBtn").addEventListener("click", () => {
+    $("progUbicTexto").textContent = "Obteniendo ubicación…";
+    pedirUbicacionActual(async (u) => {
+      setProgUbic(u);
+      $("progUbicTexto").textContent = fmtCoord(u) + " · buscando dirección…";
+      u.direccion = await direccionDesdeCoords(u.lat, u.lon);
+      if (progUbic === u) setProgUbic(u);
+    }, (msg) => {
+      setProgUbic(progUbic);
+      $("progError").textContent = msg; $("progError").style.display = "block";
+    });
+  });
+  const ubicDeProg = (p) => (p && p.lat != null && p.lon != null
+    ? { lat: Number(p.lat), lon: Number(p.lon), direccion: p.direccion || "" } : { lat: null, lon: null, direccion: "" });
 
   function resetForm() {
     editingId = null;
@@ -3073,14 +3108,7 @@
         <span class="detail-label">${escapeHtml(label)}</span>
         <span class="detail-value">${escapeHtml(String(value))}</span>
       </div>
-    `).join("") + (tieneUbic ? `
-      <div class="detail-mapa">
-        <div class="mapa-caja">
-          <div class="mapa-fallback">Cargando mapa…</div>
-          <div class="mapa-canvas" id="detailMapa"></div>
-          <a class="mapa-hint" href="${escapeHtml(enlaceMapa(entry))}"${enlaceMapa(entry).startsWith("geo:") ? "" : ' target="_blank" rel="noopener"'}>Abrir en mapas ↗</a>
-        </div>
-      </div>` : "");
+    `).join("") + (tieneUbic ? htmlMapa(entry, "detailMapa") : "");
     $("detailModal").classList.add("open");
     if (tieneUbic) pintarMapa("detailMapa", Number(entry.lat), Number(entry.lon));
   }
@@ -3090,6 +3118,18 @@
     if (document.documentElement.classList.contains("zoom-libre")) return;
     if (!e.target.closest || !e.target.closest(".leaflet-container")) e.preventDefault();
   }, { passive: false });
+
+  function htmlMapa(e, id) {
+    const enlace = enlaceMapa(e);
+    return `
+      <div class="detail-mapa">
+        <div class="mapa-caja">
+          <div class="mapa-fallback">Cargando mapa…</div>
+          <div class="mapa-canvas" id="${id}"></div>
+          <a class="mapa-hint" href="${escapeHtml(enlace)}"${enlace.startsWith("geo:") ? "" : ' target="_blank" rel="noopener"'}>Abrir en mapas ↗</a>
+        </div>
+      </div>`;
+  }
 
   // Al tocar "Abrir en mapas": en Android, "geo:" abre el selector de apps de mapas instaladas
   function enlaceMapa(e) {
@@ -3156,14 +3196,18 @@
     if (p.fecha_fin) rows.push([p.activo ? "Fecha de fin" : "Finalizó", fmtFechaCorta(p.fecha_fin)]);
     rows.push([p.activo ? "Próxima fecha" : "Última fecha programada", p.proxima_fecha]);
     if (p.nota) rows.push(["Nota", p.nota]);
-    const anchoCompleto = new Set(["Nombre", "Nota"]);
+    const u = ubicDeProg(p);
+    const tieneUbic = u.lat != null;
+    if (tieneUbic) rows.push(["Ubicación", u.direccion || fmtCoord(u)]);
+    const anchoCompleto = new Set(["Nombre", "Nota", "Ubicación"]);
     $("progDetailContent").innerHTML = rows.map(([label, value]) => `
       <div class="detail-row${anchoCompleto.has(label) ? " full" : ""}">
         <span class="detail-label">${escapeHtml(label)}</span>
         <span class="detail-value">${escapeHtml(String(value))}</span>
       </div>
-    `).join("");
+    `).join("") + (tieneUbic ? htmlMapa({ ...u, nota: p.nombre }, "progDetailMapa") : "");
     $("progDetailModal").classList.add("open");
+    if (tieneUbic) pintarMapa("progDetailMapa", u.lat, u.lon);
   }
   $("closeProgDetailModal").addEventListener("click", () => $("progDetailModal").classList.remove("open"));
   $("progDetailModal").addEventListener("click", (e) => { if (e.target === $("progDetailModal")) $("progDetailModal").classList.remove("open"); });
@@ -4110,6 +4154,7 @@
     $("progFechaFinWrap").style.display = p && p.fecha_fin ? "block" : "none";
     $("progFechaFinRow").style.display = p && p.fecha_fin ? "none" : "block";
     $("progHoraInput").value = p && p.hora ? p.hora.slice(0, 5) : "08:00";
+    setProgUbic(p && p.lat != null && p.lon != null ? { lat: Number(p.lat), lon: Number(p.lon), direccion: p.direccion || "" } : null);
     [$("progCategoriaInput"), $("progMetodoInput"), $("progFrecuenciaInput")].forEach(refrescarSelectorPersonalizado);
     $("programadoFormModal").classList.add("open");
   }
@@ -4165,7 +4210,8 @@
     // Si la próxima ocurrencia calculada ya cae después de la fecha de fin,
     // el programado nace directamente inactivo (no habrá más registros futuros).
     const activo = !(fechaFin && proxima_fecha > fechaFin);
-    const payload = { nombre, tipo: progTipo, categoria, monto, metodo, frecuencia, dia, mes, hora, nota: nota || null, fecha_fin: fechaFin || null, proxima_fecha, activo };
+    const payload = { nombre, tipo: progTipo, categoria, monto, metodo, frecuencia, dia, mes, hora, nota: nota || null, fecha_fin: fechaFin || null, proxima_fecha, activo,
+      lat: progUbic ? progUbic.lat : null, lon: progUbic ? progUbic.lon : null, direccion: progUbic ? progUbic.direccion || null : null };
 
     progPendiente = { payload, necesitaRelleno, fechaInicio, fechaFin, hoy, frecuencia, dia, mes, hora, nombre, categoria, monto, metodo, nota };
 
@@ -4212,7 +4258,7 @@
 
       if (necesitaRelleno) {
         for (const fechaOcurrencia of ocurrencias) {
-          await insertEntry({ fecha: fechaOcurrencia, hora, tipo: progTipo, categoria, descripcion: nombre, monto, metodo, nota: nota || "" });
+          await insertEntry({ fecha: fechaOcurrencia, hora, tipo: progTipo, categoria, descripcion: nombre, monto, metodo, nota: nota || "", ...ubicDeProg(payload) });
         }
         await refreshAndRender();
         showToast(`Hecho — ${ocurrencias.length} movimiento${ocurrencias.length === 1 ? "" : "s"} anterior${ocurrencias.length === 1 ? "" : "es"} registrado${ocurrencias.length === 1 ? "" : "s"}.`);

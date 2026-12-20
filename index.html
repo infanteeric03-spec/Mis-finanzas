@@ -27,6 +27,7 @@
   * { box-sizing: border-box; }
   /* Sin zoom con los dedos en la app (el mapa del detalle sí lo permite: lo gestiona Leaflet) */
   html { touch-action: pan-x pan-y; }
+  html.zoom-libre { touch-action: auto; }
   body {
     margin: 0;
     background: var(--paper);
@@ -2176,6 +2177,17 @@
     }).join("");
   }
 
+  // Zoom con los dedos: desactivado en la app, activo solo con un gráfico ampliado
+  const VIEWPORT_SIN_ZOOM = "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no";
+  const VIEWPORT_CON_ZOOM = "width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes";
+  function permitirZoom(si) {
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (meta) meta.setAttribute("content", si ? VIEWPORT_CON_ZOOM : VIEWPORT_SIN_ZOOM);
+    document.documentElement.classList.toggle("zoom-libre", !!si);
+  }
+  // Más resolución en el gráfico ampliado para que no se vea borroso al acercar
+  const dprModal = () => Math.min(5, (window.devicePixelRatio || 1) * 2);
+
   function abrirGraficoModal(tipo) {
     chartModalTipo = tipo;
     const canvas = $("chartModalCanvas");
@@ -2206,6 +2218,7 @@
           options: {
             responsive: true,
             maintainAspectRatio: false,
+            devicePixelRatio: dprModal(),
             cutout: "62%",
             plugins: {
               legend: { display: false },
@@ -2238,6 +2251,7 @@
           options: {
             responsive: true,
             maintainAspectRatio: false,
+            devicePixelRatio: dprModal(),
             plugins: {
               legend: { display: false },
               tooltip: { callbacks: { label: (ctx) => ` ${fmtMoney(ctx.parsed.y)}` } },
@@ -2270,6 +2284,7 @@
           options: {
             responsive: true,
             maintainAspectRatio: false,
+            devicePixelRatio: dprModal(),
             plugins: {
               legend: { display: false },
               tooltip: { callbacks: { label: (ctx) => ` ${fmtMoney(ctx.parsed.y)}` } },
@@ -2281,10 +2296,12 @@
     }
 
     $("chartModal").classList.add("open");
+    permitirZoom(true);
   }
 
   function cerrarGraficoModal() {
     $("chartModal").classList.remove("open");
+    permitirZoom(false);
     $("chartModalBox").classList.remove("landscape-forced");
     $("rotateChartModalBtn").classList.remove("active");
     if (chartModalInstance) { chartModalInstance.destroy(); chartModalInstance = null; }
@@ -3069,7 +3086,10 @@
   }
 
   // iOS ignora user-scalable=no: bloquear el pellizco fuera del mapa
-  document.addEventListener("gesturestart", (e) => { if (!e.target.closest || !e.target.closest(".leaflet-container")) e.preventDefault(); }, { passive: false });
+  document.addEventListener("gesturestart", (e) => {
+    if (document.documentElement.classList.contains("zoom-libre")) return;
+    if (!e.target.closest || !e.target.closest(".leaflet-container")) e.preventDefault();
+  }, { passive: false });
 
   // Al tocar "Abrir en mapas": en Android, "geo:" abre el selector de apps de mapas instaladas
   function enlaceMapa(e) {

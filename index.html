@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <title>Mis Finanzas</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1B2A4A">
@@ -25,6 +25,8 @@
     --gold: #B98A2F;
   }
   * { box-sizing: border-box; }
+  /* Sin zoom con los dedos en la app (el mapa del detalle sí lo permite: lo gestiona Leaflet) */
+  html { touch-action: pan-x pan-y; }
   body {
     margin: 0;
     background: var(--paper);
@@ -205,9 +207,9 @@
   .ubic-row .ubic-texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ubic-btn { background: none; border: 1px solid var(--line); border-radius: 7px; padding: 4px 9px; font-size: 12px; color: var(--ink); cursor: pointer; white-space: nowrap; }
   .detail-mapa { grid-column: 1 / -1; }
-  .detail-mapa a.mapa-link { display: block; position: relative; height: 170px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--paper); color: inherit; text-decoration: none; }
+  .detail-mapa .mapa-caja { position: relative; height: 220px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--paper); }
   .detail-mapa .mapa-canvas { position: absolute; inset: 0; z-index: 0; }
-  .detail-mapa .mapa-hint { position: absolute; right: 8px; top: 8px; z-index: 500; background: rgba(255,255,255,0.92); border-radius: 6px; padding: 3px 8px; font-size: 11.5px; font-weight: 600; color: var(--ink); }
+  .detail-mapa .mapa-hint { position: absolute; right: 8px; top: 8px; z-index: 1000; background: rgba(255,255,255,0.95); border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 600; color: var(--ink); text-decoration: none; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
   .detail-mapa .mapa-fallback { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--ink-soft); padding: 0 12px; text-align: center; }
   .movement-row .amount { font-size: 14px; font-weight: 700; }
   .movement-row .amount.gasto { color: var(--rust); }
@@ -1658,10 +1660,14 @@
       if (!res.ok) return "";
       const j = await res.json();
       const a = j.address || {};
-      const calle = [a.road || a.pedestrian || a.footway, a.house_number].filter(Boolean).join(" ");
-      const lugar = a.city || a.town || a.village || a.suburb || a.county || "";
-      const corta = [a.amenity || a.shop || "", calle, lugar].filter(Boolean).join(", ");
-      return (corta || j.display_name || "").slice(0, 160);
+      const calle = [a.road || a.pedestrian || a.footway || a.path, a.house_number].filter(Boolean).join(" ");
+      const barrio = a.neighbourhood || a.quarter || a.suburb || a.hamlet || "";
+      const lugar = a.city || a.town || a.village || a.municipality || a.county || "";
+      const sitio = j.name || a.amenity || a.shop || a.tourism || a.leisure || "";
+      const partes = [sitio, calle || barrio, lugar].filter(Boolean);
+      // Si apenas hay datos (p. ej. solo la ciudad), usar el inicio de la dirección completa
+      if (partes.length < 2 && j.display_name) return j.display_name.split(", ").slice(0, 3).join(", ").slice(0, 160);
+      return partes.join(", ").slice(0, 160);
     } catch (e) { return ""; }
   }
   async function completarDireccionForm() {
@@ -3052,17 +3058,20 @@
       </div>
     `).join("") + (tieneUbic ? `
       <div class="detail-mapa">
-        <a class="mapa-link" href="${escapeHtml(enlaceMapa(entry))}"${enlaceMapa(entry).startsWith("geo:") ? "" : ' target="_blank" rel="noopener"'}>
+        <div class="mapa-caja">
           <div class="mapa-fallback">Cargando mapa…</div>
           <div class="mapa-canvas" id="detailMapa"></div>
-          <span class="mapa-hint">Abrir en mapas ↗</span>
-        </a>
+          <a class="mapa-hint" href="${escapeHtml(enlaceMapa(entry))}"${enlaceMapa(entry).startsWith("geo:") ? "" : ' target="_blank" rel="noopener"'}>Abrir en mapas ↗</a>
+        </div>
       </div>` : "");
     $("detailModal").classList.add("open");
     if (tieneUbic) pintarMapa("detailMapa", Number(entry.lat), Number(entry.lon));
   }
 
-  // Al tocar el mapa: en Android, "geo:" abre el selector de apps de mapas instaladas
+  // iOS ignora user-scalable=no: bloquear el pellizco fuera del mapa
+  document.addEventListener("gesturestart", (e) => { if (!e.target.closest || !e.target.closest(".leaflet-container")) e.preventDefault(); }, { passive: false });
+
+  // Al tocar "Abrir en mapas": en Android, "geo:" abre el selector de apps de mapas instaladas
   function enlaceMapa(e) {
     const lat = Number(e.lat), lon = Number(e.lon);
     const etiqueta = encodeURIComponent((e.nota || e.descripcion || "Movimiento").split(" · ")[0].slice(0, 60));
@@ -3096,8 +3105,9 @@
       const L = await cargarLeaflet();
       if (!document.body.contains(cont)) return;
       if (mapaDetalle) { try { mapaDetalle.remove(); } catch (e) {} mapaDetalle = null; }
-      mapaDetalle = L.map(cont, { zoomControl: false, attributionControl: true, dragging: false, scrollWheelZoom: false,
-        doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, tap: false }).setView([lat, lon], 17);
+      mapaDetalle = L.map(cont, { zoomControl: true, attributionControl: true, dragging: true, scrollWheelZoom: true,
+        doubleClickZoom: true, touchZoom: true, boxZoom: false, keyboard: false, tap: false }).setView([lat, lon], 17);
+      mapaDetalle.zoomControl.setPosition("bottomleft");
       mapaDetalle.attributionControl.setPrefix(false);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(mapaDetalle);
       L.circleMarker([lat, lon], { radius: 9, color: "#fff", weight: 3, fillColor: "#A6543A", fillOpacity: 1 }).addTo(mapaDetalle);

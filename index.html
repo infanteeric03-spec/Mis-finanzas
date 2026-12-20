@@ -206,10 +206,11 @@
   .detail-row .detail-value { font-size: 14.5px; color: var(--ink); overflow-wrap: break-word; }
   /* Importes de "Ganancias mensuales": caben en una línea aunque sean de cuatro cifras */
   .ganancia-valor { font-size: clamp(13px, 3.9vw, 17px); white-space: nowrap; margin-top: 4px; }
-  .ubic-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--ink-soft); min-width: 0; max-width: 100%; }
-  /* La dirección ocupa como mucho 2 líneas y nunca ensancha el formulario */
-  .ubic-row .ubic-texto { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: normal; overflow-wrap: anywhere; line-height: 1.3;
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .ubic-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--ink-soft); min-width: 0; max-width: 100%; }
+  /* En el formulario la dirección ocupa una sola línea (con "…") y nunca ensancha el formulario */
+  .ubic-row .ubic-texto { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  /* En el detalle, como mucho dos líneas */
+  .detail-value.ubic-detalle { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .ubic-row .ubic-btn { flex-shrink: 0; }
   .ubic-btn { background: none; border: 1px solid var(--line); border-radius: 7px; padding: 4px 9px; font-size: 12px; color: var(--ink); cursor: pointer; white-space: nowrap; }
   .detail-mapa { grid-column: 1 / -1; }
@@ -3115,7 +3116,7 @@
     $("detailContent").innerHTML = rows.map(([label, value]) => `
       <div class="detail-row${anchoCompleto.has(label) ? " full" : ""}">
         <span class="detail-label">${escapeHtml(label)}</span>
-        <span class="detail-value">${escapeHtml(String(value))}</span>
+        <span class="detail-value${label === "Ubicación" ? " ubic-detalle" : ""}"${label === "Ubicación" ? ` title="${escapeHtml(String(value))}"` : ""}>${escapeHtml(String(value))}</span>
       </div>
     `).join("") + (tieneUbic ? htmlMapa(entry, "detailMapa") : "");
     $("detailModal").classList.add("open");
@@ -3228,7 +3229,7 @@
     $("progDetailContent").innerHTML = rows.map(([label, value]) => `
       <div class="detail-row${anchoCompleto.has(label) ? " full" : ""}">
         <span class="detail-label">${escapeHtml(label)}</span>
-        <span class="detail-value">${escapeHtml(String(value))}</span>
+        <span class="detail-value${label === "Ubicación" ? " ubic-detalle" : ""}"${label === "Ubicación" ? ` title="${escapeHtml(String(value))}"` : ""}>${escapeHtml(String(value))}</span>
       </div>
     `).join("") + (tieneUbic ? htmlMapa({ ...u, nota: p.nombre }, "progDetailMapa") : "");
     $("progDetailModal").classList.add("open");

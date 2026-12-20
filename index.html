@@ -3114,9 +3114,25 @@
   }
 
   // iOS ignora user-scalable=no: bloquear el pellizco fuera del mapa
-  document.addEventListener("gesturestart", (e) => {
-    if (document.documentElement.classList.contains("zoom-libre")) return;
-    if (!e.target.closest || !e.target.closest(".leaflet-container")) e.preventDefault();
+  // Bloqueo del zoom por código, también cuando el navegador fuerza el zoom
+  // (Samsung Internet "Zoom manual", Chrome "Forzar habilitación del zoom"), que ignoran user-scalable=no.
+  const zoomPermitidoEn = (t) => document.documentElement.classList.contains("zoom-libre") ||
+    (t && t.closest && t.closest(".leaflet-container"));
+  document.addEventListener("gesturestart", (e) => { if (!zoomPermitidoEn(e.target)) e.preventDefault(); }, { passive: false });
+  document.addEventListener("touchstart", (e) => {
+    if (e.touches.length > 1 && !zoomPermitidoEn(e.target)) e.preventDefault();
+  }, { passive: false });
+  document.addEventListener("touchmove", (e) => {
+    if ((e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) && !zoomPermitidoEn(e.target)) e.preventDefault();
+  }, { passive: false });
+  // Doble toque: si dos toques caen muy seguidos fuera de un campo o botón, se anula el segundo (evita el zoom)
+  let ultimoToque = 0;
+  document.addEventListener("touchend", (e) => {
+    const ahora = Date.now();
+    const t = e.target;
+    const interactivo = t && t.closest && t.closest("input, textarea, select, button, a, label, .custom-select, .leaflet-container");
+    if (!interactivo && !zoomPermitidoEn(t) && ahora - ultimoToque < 300) e.preventDefault();
+    ultimoToque = ahora;
   }, { passive: false });
 
   function htmlMapa(e, id) {

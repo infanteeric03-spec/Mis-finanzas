@@ -3200,6 +3200,27 @@
     if (tieneUbic) pintarMapa("detailMapa", Number(entry.lat), Number(entry.lon));
   }
 
+  // Deslizar con el dedo hacia los lados para cambiar de pestaña (Registro / Movimientos / Gráficos)
+  (function () {
+    const orden = ["registro", "movimientos", "graficos"];
+    let x0 = 0, y0 = 0, t0 = 0, activo = false;
+    const pestanaActual = () => $("tabPanelMovimientos").classList.contains("active") ? "movimientos"
+      : $("tabPanelGraficos").classList.contains("active") ? "graficos" : "registro";
+    const excluido = (t) => !t || !t.closest || t.closest("input, textarea, select, canvas, .leaflet-container, [class*='modal'], .tab-nav, table");
+    document.addEventListener("touchstart", (e) => {
+      activo = e.touches.length === 1 && !excluido(e.target) && !document.documentElement.classList.contains("zoom-libre");
+      if (activo) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); }
+    }, { passive: true });
+    document.addEventListener("touchend", (e) => {
+      if (!activo) return; activo = false;
+      const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - t0 > 700) return;
+      const i = orden.indexOf(pestanaActual()) + (dx < 0 ? 1 : -1);
+      if (i < 0 || i >= orden.length) return;
+      switchTab(orden[i]); window.scrollTo(0, 0);
+    }, { passive: true });
+  })();
+
   // iOS ignora user-scalable=no: bloquear el pellizco fuera del mapa
   // Bloqueo del zoom por código, también cuando el navegador fuerza el zoom
   // (Samsung Internet "Zoom manual", Chrome "Forzar habilitación del zoom"), que ignoran user-scalable=no.

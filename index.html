@@ -444,6 +444,33 @@
     padding: 9px 16px; font-weight: 600; font-size: 13.5px; cursor: pointer;
   }
   #copyStatus { font-size: 12.5px; color: var(--ink-soft); }
+  /* Móvil: cabecera en una sola fila (con el saldo compacto) y formulario más apretado,
+     para que el registro quepa entero en pantalla sin hacer scroll */
+  @media (max-width: 560px) {
+    .wrap { padding-top: 12px; }
+    header.top { flex-wrap: nowrap; gap: 10px; margin-bottom: 6px; }
+    .brand { gap: 8px; min-width: 0; flex-shrink: 1; }
+    .brand-icon { width: 34px; height: 34px; border-radius: 8px; flex-shrink: 0; }
+    .brand-icon svg { width: 18px; height: 18px; }
+    .brand h1 { font-size: 20px; white-space: nowrap; }
+    .brand p { display: none; }
+    .balance-stamp { padding: 4px 10px; margin-left: auto; flex-shrink: 0; transform: rotate(-1deg); }
+    .balance-stamp .label { font-size: 8.5px; letter-spacing: 1px; }
+    .balance-stamp .value { font-size: 16px; line-height: 1.2; }
+    #settingsBtn { width: 34px !important; height: 34px !important; }
+    .tab-nav { margin-bottom: 10px; }
+    .tab-btn { padding: 7px 2px; font-size: 15px; }
+    .form-card { padding: 14px; }
+    .form-card .field { margin-bottom: 9px; }
+    .form-card .field label { margin-bottom: 4px; }
+    .tipo-btn { padding: 7px 0; }
+    .edit-banner { margin-bottom: 8px; padding: 5px 9px; }
+    #autoGastoCambio { margin: -2px 0 8px !important; font-size: 12px !important; }
+    #notaInput { field-sizing: content; min-height: 36px; max-height: 96px; }
+    #notaWrap { margin-top: 6px !important; }
+    .ubic-row { margin-top: 6px; }
+    #submitBtn { margin-top: 10px; padding-top: 11px; padding-bottom: 11px; }
+  }
 </style>
 </head>
 <body>
@@ -4599,7 +4626,7 @@
     const el = $("autoGastoCambio");
     if (!p || !p.moneda) { el.style.display = "none"; return; }
     el.textContent = p.porEuro
-      ? `${fmtOrig(p.montoOrig)} ${p.moneda} ≈ ${fmtOrig(p.monto)} € (1 € = ${fmtOrig(p.porEuro)} ${p.moneda}). Es aproximado: si tu banco cobra otra cantidad, corrígela.`
+      ? `${fmtOrig(p.montoOrig)} ${p.moneda} ≈ ${fmtOrig(p.monto)} € (1 € = ${fmtOrig(p.porEuro)} ${p.moneda}, aprox.)`
       : `Pago de ${fmtOrig(p.montoOrig)} ${p.moneda}.`;
     el.style.display = "block";
   }

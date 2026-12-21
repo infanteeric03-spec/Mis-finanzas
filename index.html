@@ -4064,13 +4064,18 @@
           return;
         }
         // La suscripción existe: comprobar que en el servidor sigue activa.
-        const res = await fetch(PUSH_URL + "?endpoint=eq." + encodeURIComponent(sub.endpoint) + "&select=activo", { headers: SB_HEADERS });
+        // (y que la hora UTC siga siendo la de la zona horaria actual: al viajar cambia)
+        const res = await fetch(PUSH_URL + "?endpoint=eq." + encodeURIComponent(sub.endpoint) + "&select=activo,hora_local,hora_utc", { headers: SB_HEADERS });
         const rows = await res.json();
         if (!Array.isArray(rows) || !rows[0] || rows[0].activo === false) {
           await guardarSuscripcion(sub, hora);
+        } else if (rows[0].hora_local && rows[0].hora_utc !== horaLocalAUtc(rows[0].hora_local).hora_utc) {
+          await guardarSuscripcion(sub, rows[0].hora_local);
         }
+        try { localStorage.removeItem("mf_recordatorio_diag"); } catch (e2) {}
       } catch (e) {
-        // silencioso: se reintentará en la próxima apertura
+        // se reintentará en la próxima apertura; guardamos el motivo para mostrarlo en Ajustes
+        try { localStorage.setItem("mf_recordatorio_diag", String((e && e.message) || e).slice(0, 120)); } catch (e2) {}
       } finally {
         reparandoRecordatorio = null;
       }
@@ -4096,8 +4101,17 @@
     const sub = await reg.pushManager.getSubscription();
     $("toggleRecordatorio").checked = !!sub;
     $("recordatorioHoraWrap").style.display = sub ? "block" : "none";
-    if (!sub && recordatorioDeseado() && "Notification" in window && Notification.permission !== "granted") {
-      estadoEl.textContent = "El navegador ha desactivado el permiso de notificaciones. Vuelve a activar el aviso para concederlo de nuevo.";
+    if (!sub) {
+      const deseado = recordatorioDeseado();
+      const permiso = "Notification" in window ? Notification.permission : "denied";
+      let diag = ""; try { diag = localStorage.getItem("mf_recordatorio_diag") || ""; } catch (e) {}
+      if (deseado && permiso !== "granted") {
+        estadoEl.textContent = "El sistema ha retirado el permiso de notificaciones (" + permiso + "). Vuelve a activar el aviso para concederlo de nuevo. Para que no se repita: Ajustes del móvil > Apps > Mis Finanzas, desactiva «Pausar la actividad de la app si no se usa».";
+      } else if (deseado) {
+        estadoEl.textContent = "El aviso se perdió y no se pudo recrear automáticamente" + (diag ? " (" + diag + ")" : "") + ". Vuelve a activarlo.";
+      } else {
+        estadoEl.textContent = "El aviso no está activo en este dispositivo (instalación nueva o datos de la app borrados). Actívalo de nuevo.";
+      }
     }
     if (sub) {
       try {

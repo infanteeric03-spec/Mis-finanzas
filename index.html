@@ -4771,7 +4771,10 @@
   }
 
   function mostrarSiguientePagoPend() {
-    const cola = leerPagosPend();
+    let cola = leerPagosPend();
+    // Descartar los que ya se registraron (p. ej. quedaron en la cola por duplicado)
+    const limpia = cola.filter((q) => !pagoYaRegistrado(q));
+    if (limpia.length !== cola.length) { guardarPagosPend(limpia); cola = limpia; }
     pagoPendMostrado = false;
     if (!cola.length) { $("autoGastoBanner").style.display = "none"; $("autoGastoCambio").style.display = "none"; return false; }
     const p = cola[0];
@@ -4825,9 +4828,29 @@
     return mostrarSiguientePagoPend();
   }
 
+  // ¿Ya hay un gasto registrado de este pago? (mismo día, mismo comercio en la nota y hora parecida)
+  function pagoYaRegistrado(p) {
+    const m = normComercio(p && p.desc);
+    if (!m || !p.fecha || !p.hora) return false;
+    const mins = (h) => { const [a, b] = String(h || "").split(":").map(Number); return a * 60 + (b || 0); };
+    const t = mins(p.hora);
+    return entries.some((e) => e.tipo === "Gasto" && e.fecha === p.fecha && e.hora && Math.abs(mins(e.hora) - t) <= 30 &&
+      (() => { const n = normComercio(e.nota); return n === m || n.startsWith(m + " "); })());
+  }
+  const mismoPagoPend = (a, b) => a.desc === b.desc && a.fecha === b.fecha && a.hora === b.hora &&
+    (a.montoOrig || a.monto) === (b.montoOrig || b.monto) && a.moneda === b.moneda;
   function aplicarGastoDesdeURL() {
-    const nuevos = pagosDesdeURL();
-    if (nuevos.length) guardarPagosPend([...leerPagosPend(), ...nuevos]);
+    let nuevos = pagosDesdeURL();
+    if (nuevos.length) {
+      // Sin duplicados (MacroDroid puede lanzarse dos veces por el mismo pago) ni pagos ya registrados
+      const cola = leerPagosPend();
+      const aceptados = [];
+      nuevos.forEach((n) => {
+        if ([...cola, ...aceptados].some((q) => mismoPagoPend(q, n)) || pagoYaRegistrado(n)) return;
+        aceptados.push(n);
+      });
+      guardarPagosPend([...cola, ...aceptados]);
+    }
     mostrarSiguientePagoPend();
   }
 

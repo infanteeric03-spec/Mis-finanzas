@@ -246,6 +246,8 @@
   .ubic-btns { display: flex; gap: 6px; align-items: center; }
   html.sin-ubic .ubic-row { display: none !important; }
   #ubicModal { z-index: 70; }
+  /* Contraseña con puntos pero como campo de texto: así el teclado no ofrece valores guardados */
+  .pin-mask { -webkit-text-security: disc; text-security: disc; }
   .ubic-res { display: block; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; font-size: 13px; color: var(--ink); cursor: pointer; margin-top: 6px; }
   .ubic-btn { background: none; border: 1px solid var(--line); border-radius: 7px; padding: 4px 9px; font-size: 12px; color: var(--ink); cursor: pointer; white-space: nowrap; }
   .detail-mapa { grid-column: 1 / -1; }
@@ -1003,11 +1005,11 @@
       <div style="display:flex; flex-direction:column; gap:10px; margin-top:10px;">
         <div class="field" style="margin-bottom:0;">
           <label id="passInputLabel">Contraseña</label>
-          <input type="password" id="passInput" name="mf-pin" inputmode="numeric" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" />
+          <input type="text" class="pin-mask" id="passInput" name="mf-pin" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
         </div>
         <div class="field" id="passConfirmField" style="margin-bottom:0; display:none;">
           <label>Confirmar contraseña</label>
-          <input type="password" id="passConfirmInput" name="mf-pin-confirmar" inputmode="numeric" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" />
+          <input type="text" class="pin-mask" id="passConfirmInput" name="mf-pin-confirmar" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
         </div>
         <div class="field" id="passKeywordField" style="margin-bottom:0; display:none;">
           <label>Palabra clave de recuperación</label>
@@ -3001,7 +3003,7 @@
       $("passConfirmField").style.display = "none";
       $("passKeywordField").style.display = "none";
       $("passForgotBtn").style.display = "block";
-      $("passInput").type = "password";
+      $("passInput").type = "text"; $("passInput").classList.add("pin-mask");
       $("passInput").inputMode = "numeric";
     } else if (mode === "recover") {
       $("passModalTitle").textContent = "Recuperar acceso";
@@ -3010,7 +3012,7 @@
       $("passConfirmField").style.display = "none";
       $("passKeywordField").style.display = "none";
       $("passForgotBtn").style.display = "none";
-      $("passInput").type = "text";
+      $("passInput").type = "text"; $("passInput").classList.remove("pin-mask");
       $("passInput").inputMode = "text";
     } else {
       // create or reset
@@ -3020,7 +3022,7 @@
       $("passConfirmField").style.display = "block";
       $("passKeywordField").style.display = "block";
       $("passForgotBtn").style.display = "none";
-      $("passInput").type = "password";
+      $("passInput").type = "text"; $("passInput").classList.add("pin-mask");
       $("passInput").inputMode = "numeric";
     }
     $("passModal").classList.add("open");

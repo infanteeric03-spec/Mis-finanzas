@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <title>Mis Finanzas</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#1B2A4A">
+<meta name="theme-color" content="#1B2A4A" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151A22" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -23,6 +25,35 @@
     --sage: #4F7A5C;
     --rust: #A6543A;
     --gold: #B98A2F;
+    --card: #FFFFFF;
+    --on-accent: #FFFFFF;
+    --tint-gold: #FBF1DD;
+    --tint-rust: #FBEFE9;
+    --tint-rust-2: #F5E6E1;
+    --rust-line: #E8CFC0;
+    --rule: #D7CDBA55;
+    color-scheme: light;
+  }
+  /* Modo oscuro: se activa solo cuando el sistema está en modo oscuro */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #E6E9F0;
+      --ink-soft: #A3AEC3;
+      --paper: #151A22;
+      --line: #3A4354;
+      --sage: #7DB58E;
+      --rust: #E38B6D;
+      --gold: #D9AE5C;
+      --card: #1E2531;
+      --on-accent: #10151C;
+      --tint-gold: #3A3221;
+      --tint-rust: #3B2822;
+      --tint-rust-2: #3B2822;
+      --rust-line: #6B4033;
+      --rule: #232B37;
+      color-scheme: dark;
+    }
+    .leaflet-container { filter: brightness(0.85) contrast(1.05); }
   }
   * { box-sizing: border-box; }
   /* Sin zoom con los dedos en la app (el mapa del detalle sí lo permite: lo gestiona Leaflet) */
@@ -31,7 +62,7 @@
   body {
     margin: 0;
     background: var(--paper);
-    background-image: repeating-linear-gradient(to bottom, transparent, transparent 27px, #D7CDBA55 28px);
+    background-image: repeating-linear-gradient(to bottom, transparent, transparent 27px, var(--rule) 28px);
     font-family: 'Source Sans 3', ui-sans-serif, system-ui, sans-serif;
     color: var(--ink);
   }
@@ -61,7 +92,7 @@
   .balance-stamp.negative .value { color: var(--rust); }
 
   .error-box {
-    background: #F5E6E1; border: 1px solid var(--rust); color: var(--rust);
+    background: var(--tint-rust-2); border: 1px solid var(--rust); color: var(--rust);
     padding: 10px 14px; border-radius: 8px; margin-bottom: 18px; font-size: 14px; display: none;
   }
   .grid-main { display: grid; grid-template-columns: 1fr; gap: 24px; }
@@ -69,14 +100,14 @@
   @media (min-width: 720px) { .form-row { grid-template-columns: 1.1fr 0.9fr; align-items: start; } }
 
   .card {
-    background: white; border: 1px solid var(--line); border-radius: 14px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
     box-shadow: 0 1px 2px rgba(27,42,74,0.06);
   }
   .form-card { padding: 20px; }
   .form-card.editing { border-color: var(--gold); }
   .edit-banner {
     display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;
-    background: #FBF1DD; border: 1px solid var(--gold); border-radius: 8px; padding: 7px 10px;
+    background: var(--tint-gold); border: 1px solid var(--gold); border-radius: 8px; padding: 7px 10px;
   }
   .edit-banner span { font-size: 12.5px; color: var(--gold); font-weight: 600; display: flex; align-items: center; gap: 6px; }
   .edit-banner button { background: transparent; border: none; color: var(--ink-soft); cursor: pointer; display: flex; align-items: center; }
@@ -87,22 +118,22 @@
     display: flex; align-items: center; justify-content: center; gap: 6px; background: transparent;
   }
   .tipo-btn.gasto { border: 1.5px solid var(--rust); color: var(--rust); }
-  .tipo-btn.gasto.active { background: var(--rust); color: white; }
+  .tipo-btn.gasto.active { background: var(--rust); color: var(--on-accent); }
   .tipo-btn.aporte { border: 1.5px solid var(--sage); color: var(--sage); }
-  .tipo-btn.aporte.active { background: var(--sage); color: white; }
+  .tipo-btn.aporte.active { background: var(--sage); color: var(--on-accent); }
 
   .filtro-tipo-btn {
     border-radius: 7px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;
-    background: white; cursor: pointer; flex-shrink: 0;
+    background: var(--card); cursor: pointer; flex-shrink: 0;
   }
   .filtro-tipo-btn.aporte { border: 1.5px solid var(--sage); color: var(--sage); }
-  .filtro-tipo-btn.aporte.active { background: var(--sage); color: white; }
+  .filtro-tipo-btn.aporte.active { background: var(--sage); color: var(--on-accent); }
   .filtro-tipo-btn.gasto { border: 1.5px solid var(--rust); color: var(--rust); }
-  .filtro-tipo-btn.gasto.active { background: var(--rust); color: white; }
+  .filtro-tipo-btn.gasto.active { background: var(--rust); color: var(--on-accent); }
 
   .buscar-sugerencia-btn {
     border: 1px solid var(--line); border-radius: 20px; padding: 4px 11px; font-size: 12px; font-weight: 600;
-    background: white; cursor: pointer; white-space: nowrap;
+    background: var(--card); cursor: pointer; white-space: nowrap;
   }
   .buscar-sugerencia-btn.aporte { border-color: var(--sage); color: var(--sage); }
   .buscar-sugerencia-btn.gasto { border-color: var(--rust); color: var(--rust); }
@@ -185,16 +216,16 @@
   .movements-list { max-height: 340px; overflow-y: auto; }
   .filter-row {
     display: flex; align-items: center; gap: 8px; padding: 10px 18px; flex-wrap: wrap;
-    border-bottom: 1px dashed var(--line); background: #FBF8F1;
+    border-bottom: 1px dashed var(--line); background: var(--paper);
   }
   .filter-row label { font-size: 11.5px; color: var(--ink-soft); font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
   .filter-row select {
     border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; font-size: 13px;
-    color: var(--ink); background: white;
+    color: var(--ink); background: var(--card);
   }
   .movement-row {
     display: flex; align-items: center; justify-content: space-between; padding: 10px 18px;
-    border-bottom: 1px solid #D7CDBA55;
+    border-bottom: 1px solid var(--rule);
   }
   .movement-row .desc { font-size: 13.5px; font-weight: 600; color: var(--ink); }
   .movement-row .meta { font-size: 11.5px; color: var(--ink-soft); }
@@ -216,7 +247,7 @@
   .detail-mapa { grid-column: 1 / -1; }
   .detail-mapa .mapa-caja { position: relative; height: 220px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--paper); }
   .detail-mapa .mapa-canvas { position: absolute; inset: 0; z-index: 0; }
-  .detail-mapa .mapa-hint { position: absolute; right: 8px; top: 8px; z-index: 1000; background: rgba(255,255,255,0.95); border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 600; color: var(--ink); text-decoration: none; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+  .detail-mapa .mapa-hint { position: absolute; right: 8px; top: 8px; z-index: 1000; background: var(--card); border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 600; color: var(--ink); text-decoration: none; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
   .detail-mapa .mapa-fallback { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--ink-soft); padding: 0 12px; text-align: center; }
   .movement-row .amount { font-size: 14px; font-weight: 700; }
   .movement-row .amount.gasto { color: var(--rust); }
@@ -232,20 +263,20 @@
   .custom-select-btn {
     width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
     border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 14px;
-    background: white; color: var(--ink); cursor: pointer; text-align: left; font-family: inherit;
+    background: var(--card); color: var(--ink); cursor: pointer; text-align: left; font-family: inherit;
   }
   .custom-select-btn .cs-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .filter-row .custom-select { flex: 1 1 auto; min-width: 150px; }
   .pager-btn {
     display: flex; align-items: center; justify-content: center; width: 26px; height: 26px;
-    border: 1px solid var(--line); border-radius: 7px; background: white; color: var(--ink); cursor: pointer;
+    border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--ink); cursor: pointer;
   }
   .pager-btn:disabled { opacity: 0.35; cursor: default; }
   .custom-select-btn svg { flex-shrink: 0; color: var(--ink-soft); transition: transform 0.15s; }
   .custom-select.open .custom-select-btn svg { transform: rotate(180deg); }
   .custom-select-list {
     display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 20;
-    background: white; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 8px;
     box-shadow: 0 6px 18px rgba(27,42,74,0.12); max-height: 240px; overflow-y: auto; padding: 4px;
   }
   .custom-select-list.open { display: block; }
@@ -254,7 +285,7 @@
     padding: 3px 10px; font-size: 13.5px; border-radius: 6px; cursor: pointer; line-height: 1.6; color: var(--ink);
   }
   .custom-select-option:hover { background: var(--paper2); }
-  .custom-select-option.active { background: var(--gold); color: white; font-weight: 600; }
+  .custom-select-option.active { background: var(--gold); color: var(--on-accent); font-weight: 600; }
   .check-row { display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; font-size: 13.5px; color: var(--ink); }
   .check-row:hover { background: var(--paper2); }
   .check-row input { width: 16px; height: 16px; accent-color: var(--ink); flex-shrink: 0; }
@@ -279,7 +310,7 @@
   .cat-row button.sugerencias-cat-btn { color: var(--gold); }
   .cat-row button.delete-cat-btn { color: var(--rust); }
   .sug-chip {
-    display: inline-flex; align-items: center; gap: 6px; background: #FBF1DD; border: 1px solid var(--gold);
+    display: inline-flex; align-items: center; gap: 6px; background: var(--tint-gold); border: 1px solid var(--gold);
     color: var(--ink); border-radius: 999px; padding: 5px 6px 5px 12px; font-size: 12.5px;
   }
   .sug-chip button { background: none; border: none; color: var(--gold); cursor: pointer; padding: 2px; display: flex; }
@@ -296,7 +327,7 @@
     padding: 8px 14px; font-weight: 600; font-size: 13px; cursor: pointer; flex-shrink: 0;
   }
   #catsSetupNotice {
-    font-size: 12.5px; color: var(--rust); background: #FBEFE9; border: 1px solid #E8CFC0;
+    font-size: 12.5px; color: var(--rust); background: var(--tint-rust); border: 1px solid var(--rust-line);
     border-radius: 8px; padding: 10px 12px; line-height: 1.5;
   }
   .footer-note { font-size: 12px; color: var(--ink-soft); text-align: center; }
@@ -316,7 +347,7 @@
   .donut-card { padding: 18px; position: relative; }
   .chart-expand-btn {
     position: absolute; top: 14px; right: 14px; width: 30px; height: 30px; z-index: 2;
-    border-radius: 8px; border: 1px solid var(--line); background: white; color: var(--ink-soft);
+    border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink-soft);
     display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
   }
   .chart-expand-btn:hover { color: var(--ink); border-color: var(--ink); }
@@ -334,7 +365,7 @@
   .chart-modal-header h3 { margin: 0; font-size: 16px; font-weight: 600; }
   .chart-modal-actions { display: flex; gap: 8px; flex-shrink: 0; }
   .chart-modal-btn {
-    width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--line); background: white;
+    width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--line); background: var(--card);
     color: var(--ink); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
   }
   .chart-modal-btn.active { background: var(--ink); color: var(--paper); border-color: var(--ink); }
@@ -356,7 +387,7 @@
   }
   .analisis-section-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
   .analisis-collapse-btn {
-    width: 26px; height: 26px; border-radius: 8px; border: 1px solid var(--line); background: white;
+    width: 26px; height: 26px; border-radius: 8px; border: 1px solid var(--line); background: var(--card);
     color: var(--ink); display: flex; align-items: center; justify-content: center; cursor: pointer;
     font-size: 17px; font-weight: 700; line-height: 1; padding: 0; flex-shrink: 0;
   }
@@ -371,7 +402,7 @@
   .switch { position: relative; display: inline-block; width: 42px; height: 24px; flex-shrink: 0; }
   .switch input { opacity: 0; width: 0; height: 0; }
   .switch .slider { position: absolute; cursor: pointer; inset: 0; background-color: var(--line); transition: 0.2s; border-radius: 24px; }
-  .switch .slider::before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: 0.2s; border-radius: 50%; box-shadow: 0 1px 2px rgba(0,0,0,0.2); }
+  .switch .slider::before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: var(--on-accent); transition: 0.2s; border-radius: 50%; box-shadow: 0 1px 2px rgba(0,0,0,0.2); }
   .switch input:checked + .slider { background-color: var(--ink); }
   .switch input:checked + .slider::before { transform: translateX(18px); }
   .donut-card h3 { font-size: 15px; margin: 0 0 4px; font-weight: 600; }
@@ -424,7 +455,7 @@
     <header class="top">
       <div class="brand">
         <div class="brand-icon">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FBF8F1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:var(--paper)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
         </div>
         <div>
           <h1 class="ledger-title">Mis Finanzas</h1>
@@ -436,10 +467,10 @@
         <div class="value ledger-num" id="balanceValue">0,00 €</div>
       </div>
       <div style="position:relative;">
-        <button type="button" id="settingsBtn" aria-label="Ajustes" style="background:white; border:1px solid var(--line); border-radius:10px; width:40px; height:40px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--ink);">
+        <button type="button" id="settingsBtn" aria-label="Ajustes" style="background:var(--card); border:1px solid var(--line); border-radius:10px; width:40px; height:40px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--ink);">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
-        <div id="settingsMenu" style="display:none; position:absolute; right:0; top:46px; background:white; border:1px solid var(--line); border-radius:10px; box-shadow:0 6px 18px rgba(27,42,74,0.18); min-width:170px; z-index:40; overflow:hidden;">
+        <div id="settingsMenu" style="display:none; position:absolute; right:0; top:46px; background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 6px 18px rgba(27,42,74,0.18); min-width:170px; z-index:40; overflow:hidden;">
           <button type="button" id="settingsMenuCategorias" style="width:100%; text-align:left; background:none; border:none; padding:12px 14px; font-size:13.5px; color:var(--ink); cursor:pointer; display:flex; align-items:center; gap:8px;">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
             Categorías
@@ -487,7 +518,7 @@
         </label>
         <div id="recordatorioHoraWrap" style="display:none; margin-top:4px;">
           <label style="display:block; font-size:11.5px; color:var(--ink-soft); margin-bottom:4px; font-weight:600;">Hora del aviso</label>
-          <input type="time" id="recordatorioHoraInput" value="19:00" style="border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:14px; color:var(--ink); background:white;" />
+          <input type="time" id="recordatorioHoraInput" value="19:00" style="border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:14px; color:var(--ink); background:var(--card);" />
           <span id="recordatorioEstado" style="display:block; font-size:11.5px; color:var(--ink-soft); margin-top:6px;"></span>
         </div>
       </div>
@@ -557,7 +588,7 @@
             </div>
             <div class="field">
               <label>Monto (€)</label>
-              <input type="text" inputmode="decimal" placeholder="0.00" id="montoInput" class="ledger-num" />
+              <input type="text" inputmode="decimal" placeholder="0.00" id="montoInput" class="ledger-num" autocomplete="off" autocorrect="off" spellcheck="false" name="monto-nuevo" />
             </div>
           </div>
 
@@ -615,7 +646,7 @@
           </button>
         </div>
 
-        <button type="button" id="openProgramadosBtn" style="margin-top:-1px; width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:white; border:1px solid var(--line); color:var(--ink); border-radius:9px; padding:10px 0; font-weight:600; font-size:13.5px; cursor:pointer;">
+        <button type="button" id="openProgramadosBtn" style="margin-top:-1px; width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:var(--card); border:1px solid var(--line); color:var(--ink); border-radius:9px; padding:10px 0; font-weight:600; font-size:13.5px; cursor:pointer;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M12 14v3"/><path d="M10.5 15.5h3"/></svg>
           Gastos programados
         </button>
@@ -642,7 +673,7 @@
             <option value="all" selected>Todos</option>
             <option value="custom">Personalizado…</option>
           </select>
-          <button type="button" id="customRangoBtn" style="display:none; border:1px solid var(--line); border-radius:7px; padding:5px 10px; font-size:12.5px; color:var(--ink); background:white; cursor:pointer; white-space:nowrap;">
+          <button type="button" id="customRangoBtn" style="display:none; border:1px solid var(--line); border-radius:7px; padding:5px 10px; font-size:12.5px; color:var(--ink); background:var(--card); cursor:pointer; white-space:nowrap;">
             Elegir fechas
           </button>
           <button type="button" id="filtroAportesBtn" class="filtro-tipo-btn aporte" aria-label="Mostrar solo aportes" title="Mostrar solo aportes" aria-pressed="false">
@@ -651,18 +682,18 @@
           <button type="button" id="filtroGastosBtn" class="filtro-tipo-btn gasto" aria-label="Mostrar solo gastos" title="Mostrar solo gastos" aria-pressed="false">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/></svg>
           </button>
-          <button type="button" id="toggleBuscarBtn" aria-label="Buscar movimientos" title="Buscar movimientos" style="margin-left:auto; border:1px solid var(--line); border-radius:7px; width:30px; height:30px; display:flex; align-items:center; justify-content:center; background:white; color:var(--ink); cursor:pointer; flex-shrink:0;">
+          <button type="button" id="toggleBuscarBtn" aria-label="Buscar movimientos" title="Buscar movimientos" style="margin-left:auto; border:1px solid var(--line); border-radius:7px; width:30px; height:30px; display:flex; align-items:center; justify-content:center; background:var(--card); color:var(--ink); cursor:pointer; flex-shrink:0;">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
           </button>
         </div>
-        <div id="buscarWrap" style="display:none; align-items:center; gap:8px; padding:10px 18px; border-bottom:1px dashed var(--line); background:#FBF8F1;">
+        <div id="buscarWrap" style="display:none; align-items:center; gap:8px; padding:10px 18px; border-bottom:1px dashed var(--line); background:var(--paper);">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--ink-soft); flex-shrink:0;"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <input type="text" id="buscarInput" placeholder="Buscar por descripción, categoría, nota o monto…" style="flex:1; border:1px solid var(--line); border-radius:7px; padding:6px 10px; font-size:13.5px; color:var(--ink); background:white;" />
+          <input type="text" id="buscarInput" placeholder="Buscar por descripción, categoría, nota o monto…" style="flex:1; border:1px solid var(--line); border-radius:7px; padding:6px 10px; font-size:13.5px; color:var(--ink); background:var(--card);" />
           <button type="button" id="clearBuscarBtn" aria-label="Cerrar búsqueda" style="background:none; border:none; color:var(--ink-soft); cursor:pointer; padding:2px; display:flex; flex-shrink:0;">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
-        <div id="buscarSugerencias" style="display:none; flex-wrap:wrap; gap:6px; padding:0 18px 10px; border-bottom:1px dashed var(--line); background:#FBF8F1;"></div>
+        <div id="buscarSugerencias" style="display:none; flex-wrap:wrap; gap:6px; padding:0 18px 10px; border-bottom:1px dashed var(--line); background:var(--paper);"></div>
         <p class="rango-indicator" id="movRangoIndicator" style="padding:10px 18px 0;"></p>
         <div class="movements-list" id="movementsList">
           <p class="empty-msg">Cargando…</p>
@@ -731,8 +762,8 @@
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
             <h3 class="ledger-title" style="margin:0;">Evolución de ahorros</h3>
             <div style="display:flex; gap:6px; align-items:center;">
-              <button type="button" class="evolucion-modo-btn active" data-modo="mensual" style="border:1px solid var(--line); border-radius:7px; padding:5px 10px; font-size:12.5px; cursor:pointer; background:var(--ink); color:white;">Por mes</button>
-              <button type="button" class="evolucion-modo-btn" data-modo="acumulado" style="border:1px solid var(--line); border-radius:7px; padding:5px 10px; font-size:12.5px; cursor:pointer; background:white; color:var(--ink);">Acumulado</button>
+              <button type="button" class="evolucion-modo-btn active" data-modo="mensual" style="border:1px solid var(--line); border-radius:7px; padding:5px 10px; font-size:12.5px; cursor:pointer; background:var(--ink); color:var(--on-accent);">Por mes</button>
+              <button type="button" class="evolucion-modo-btn" data-modo="acumulado" style="border:1px solid var(--line); border-radius:7px; padding:5px 10px; font-size:12.5px; cursor:pointer; background:var(--card); color:var(--ink);">Acumulado</button>
               <button type="button" class="chart-expand-btn" id="expandEvolucionChartBtn" title="Ampliar gráfico" aria-label="Ampliar gráfico" style="position:static;">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
               </button>
@@ -745,7 +776,7 @@
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
             <h3 class="ledger-title" style="margin:0;">Gastos mensuales por categoría</h3>
             <div style="display:flex; gap:6px; align-items:center;">
-              <select id="gastoCatMensualSelect" style="border:1px solid var(--line); border-radius:7px; padding:5px 8px; font-size:12.5px; color:var(--ink); background:white; max-width:150px;"></select>
+              <select id="gastoCatMensualSelect" style="border:1px solid var(--line); border-radius:7px; padding:5px 8px; font-size:12.5px; color:var(--ink); background:var(--card); max-width:150px;"></select>
               <button type="button" class="chart-expand-btn" id="expandGastoCatMensualChartBtn" title="Ampliar gráfico" aria-label="Ampliar gráfico" style="position:static;">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
               </button>
@@ -767,13 +798,13 @@
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
             <h4 class="ledger-title" style="margin:0; font-size:14px;">Ganancias mensuales</h4>
             <div class="custom-select" id="gananciasMesMulti">
-              <button type="button" id="gananciasMesBtn" style="display:flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:8px; padding:7px 10px; font-size:13.5px; color:var(--ink); background:white; cursor:pointer;">
+              <button type="button" id="gananciasMesBtn" style="display:flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:8px; padding:7px 10px; font-size:13.5px; color:var(--ink); background:var(--card); cursor:pointer;">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                 <span id="gananciasMesLabel"></span>
               </button>
               <div class="custom-select-list" id="gananciasMesPanel" style="right:0; left:auto; min-width:210px; gap:8px; padding:10px;">
-                <select id="gananciasMesSelect" style="flex:1.3; border:1px solid var(--line); border-radius:7px; padding:6px 8px; font-size:13.5px; color:var(--ink); background:white;"></select>
-                <select id="gananciasAnioSelect" style="flex:1; border:1px solid var(--line); border-radius:7px; padding:6px 8px; font-size:13.5px; color:var(--ink); background:white;"></select>
+                <select id="gananciasMesSelect" style="flex:1.3; border:1px solid var(--line); border-radius:7px; padding:6px 8px; font-size:13.5px; color:var(--ink); background:var(--card);"></select>
+                <select id="gananciasAnioSelect" style="flex:1; border:1px solid var(--line); border-radius:7px; padding:6px 8px; font-size:13.5px; color:var(--ink); background:var(--card);"></select>
               </div>
             </div>
           </div>
@@ -975,8 +1006,8 @@
       </div>
       <span id="catDeleteStatus" style="font-size:12px; color:var(--ink-soft); display:block; margin-top:8px;"></span>
       <div style="display:flex; gap:10px; margin-top:14px;">
-        <button type="button" id="cancelCatDeleteBtn" style="flex:1; background:white; border:1px solid var(--line); color:var(--ink); border-radius:9px; padding:10px 0; font-weight:600; font-size:13.5px; cursor:pointer;">Cancelar</button>
-        <button type="button" id="confirmCatDeleteBtn" style="flex:1; background:var(--rust); color:white; border:none; border-radius:9px; padding:10px 0; font-weight:600; font-size:13.5px; cursor:pointer;">Eliminar</button>
+        <button type="button" id="cancelCatDeleteBtn" style="flex:1; background:var(--card); border:1px solid var(--line); color:var(--ink); border-radius:9px; padding:10px 0; font-weight:600; font-size:13.5px; cursor:pointer;">Cancelar</button>
+        <button type="button" id="confirmCatDeleteBtn" style="flex:1; background:var(--rust); color:var(--on-accent); border:none; border-radius:9px; padding:10px 0; font-weight:600; font-size:13.5px; cursor:pointer;">Eliminar</button>
       </div>
     </div>
   </div>
@@ -1045,7 +1076,7 @@
         <div class="two-col">
           <div class="field" style="margin-bottom:0;">
             <label>Monto (€)</label>
-            <input type="text" inputmode="decimal" id="progMontoInput" class="ledger-num" placeholder="0.00" />
+            <input type="text" inputmode="decimal" id="progMontoInput" class="ledger-num" placeholder="0.00" autocomplete="off" autocorrect="off" spellcheck="false" name="monto-programado" />
           </div>
           <div class="field" style="margin-bottom:0;">
             <label>Método de pago</label>
@@ -1128,8 +1159,8 @@
       </div>
       <p id="progBackfillWarning" style="font-size:13.5px; color:var(--ink); margin:0;"></p>
       <div style="display:flex; gap:10px; margin-top:14px;">
-        <button type="button" id="modificarProgBackfillBtn" style="flex:1; background:white; border:1px solid var(--line); color:var(--ink); border-radius:9px; padding:10px 0; font-weight:600; font-size:13.5px; cursor:pointer;">Modificar fecha</button>
-        <button type="button" id="confirmProgBackfillBtn" style="flex:1; background:var(--gold); color:white; border:none; border-radius:9px; padding:10px 0; font-weight:600; font-size:13.5px; cursor:pointer;">Aceptar y registrar</button>
+        <button type="button" id="modificarProgBackfillBtn" style="flex:1; background:var(--card); border:1px solid var(--line); color:var(--ink); border-radius:9px; padding:10px 0; font-weight:600; font-size:13.5px; cursor:pointer;">Modificar fecha</button>
+        <button type="button" id="confirmProgBackfillBtn" style="flex:1; background:var(--gold); color:var(--on-accent); border:none; border-radius:9px; padding:10px 0; font-weight:600; font-size:13.5px; cursor:pointer;">Aceptar y registrar</button>
       </div>
     </div>
   </div>
@@ -1150,6 +1181,24 @@
   const CATEGORIAS_URL = SUPABASE_URL + "/rest/v1/categorias";
   const COLORS = { rust: "#A6543A", sage: "#4F7A5C", gold: "#B98A2F", ink: "#1B2A4A", inkSoft: "#4A5A78", line: "#D7CDBA" };
   const DONUT_PALETTE = ["#A6543A", "#4F7A5C", "#B98A2F", "#1B2A4A", "#7C9A92", "#C97B4A", "#5B7A9D", "#8A6BA6", "#B2555F", "#6B8E4E"];
+  const DONUT_PALETTE_CLARO = DONUT_PALETTE.slice();
+  const DONUT_PALETTE_OSCURO = ["#E38B6D", "#7DB58E", "#D9AE5C", "#8FA6D6", "#93B8AF", "#E0A070", "#87A6CC", "#B49BCF", "#D98590", "#9CBF7E"];
+  const temaOscuro = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  function aplicarTemaGraficos() {
+    const oscuro = !!(temaOscuro && temaOscuro.matches);
+    DONUT_PALETTE.splice(0, DONUT_PALETTE.length, ...(oscuro ? DONUT_PALETTE_OSCURO : DONUT_PALETTE_CLARO));
+    if (window.Chart && Chart.defaults) {
+      Chart.defaults.color = cssVar("--ink-soft");
+      Chart.defaults.borderColor = oscuro ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.1)";
+    }
+  }
+  aplicarTemaGraficos();
+  if (temaOscuro) {
+    const alCambiarTema = () => { aplicarTemaGraficos(); try { render(); } catch (e) {} };
+    if (temaOscuro.addEventListener) temaOscuro.addEventListener("change", alCambiarTema);
+    else if (temaOscuro.addListener) temaOscuro.addListener(alCambiarTema);
+  }
 
   let entries = [];
   let editingId = null;
@@ -1379,7 +1428,7 @@
               <div style="font-size:11.5px; color:var(--ink-soft);">${p.proxima_fecha} · ${escapeHtml(p.categoria)} · ${(p.tipo === "Gasto" ? "−" : "+") + fmtMoney(Number(p.monto))}</div>
             </div>
             <div style="display:flex; gap:6px; flex-shrink:0;">
-              <button type="button" class="pendiente-confirmar-btn" style="background:var(--sage); color:white; border:none; border-radius:7px; padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer;">Confirmar</button>
+              <button type="button" class="pendiente-confirmar-btn" style="background:var(--sage); color:var(--on-accent); border:none; border-radius:7px; padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer;">Confirmar</button>
               <button type="button" class="pendiente-descartar-btn" style="background:transparent; color:var(--ink-soft); border:1px solid var(--line); border-radius:7px; padding:6px 10px; font-size:12px; cursor:pointer;">Descartar</button>
             </div>
           </div>
@@ -1980,6 +2029,7 @@
   }
 
   function render() {
+    aplicarTemaGraficos(); // por si Chart.js se cargó tarde (CDN de respaldo)
     const visible = getFilteredWithBalance();
     renderFiltroIndicator("summaryRangoIndicator");
     renderFiltroIndicator("movRangoIndicator");
@@ -2153,7 +2203,7 @@
         datasets: [{
           data: catEntries.map((c) => Math.round(c[1] * 100) / 100),
           backgroundColor: catEntries.map((c, i) => DONUT_PALETTE[i % DONUT_PALETTE.length]),
-          borderColor: "#FFFFFF",
+          borderColor: cssVar("--card"),
           borderWidth: 2,
         }],
       },
@@ -2256,7 +2306,7 @@
             datasets: [{
               data: catEntries.map((c) => Math.round(c[1] * 100) / 100),
               backgroundColor: catEntries.map((c, i) => DONUT_PALETTE[i % DONUT_PALETTE.length]),
-              borderColor: "#FFFFFF",
+              borderColor: cssVar("--card"),
               borderWidth: 2,
             }],
           },
@@ -2284,13 +2334,13 @@
             labels: serie.map((p) => fmtMesAbrev(p.mes)),
             datasets: [{
               data: datos.map((v) => Math.round(v * 100) / 100),
-              borderColor: "#1B2A4A",
+              borderColor: cssVar("--ink"),
               borderWidth: 2,
               tension: 0.3,
               fill: false,
               pointRadius: 5,
-              pointBackgroundColor: datos.map((v) => (v >= 0 ? "#4F7A5C" : "#A6543A")),
-              pointBorderColor: "#FFFFFF",
+              pointBackgroundColor: datos.map((v) => (v >= 0 ? cssVar("--sage") : cssVar("--rust"))),
+              pointBorderColor: cssVar("--card"),
             }],
           },
           options: {
@@ -2316,14 +2366,14 @@
             labels: serie.map((p) => fmtMesAbrev(p.mes)),
             datasets: [{
               data: serie.map((p) => Math.round(p.total * 100) / 100),
-              borderColor: "#A6543A",
-              backgroundColor: "#A6543A",
+              borderColor: cssVar("--rust"),
+              backgroundColor: cssVar("--rust"),
               borderWidth: 2,
               tension: 0.3,
               fill: false,
               pointRadius: 5,
-              pointBackgroundColor: "#A6543A",
-              pointBorderColor: "#FFFFFF",
+              pointBackgroundColor: cssVar("--rust"),
+              pointBorderColor: cssVar("--card"),
             }],
           },
           options: {
@@ -2576,14 +2626,14 @@
         labels: serie.map((p) => fmtMesAbrev(p.mes)),
         datasets: [{
           data: serie.map((p) => Math.round(p.total * 100) / 100),
-          borderColor: "#A6543A",
-          backgroundColor: "#A6543A",
+          borderColor: cssVar("--rust"),
+          backgroundColor: cssVar("--rust"),
           borderWidth: 2,
           tension: 0.3,
           fill: false,
           pointRadius: 4,
-          pointBackgroundColor: "#A6543A",
-          pointBorderColor: "#FFFFFF",
+          pointBackgroundColor: cssVar("--rust"),
+          pointBorderColor: cssVar("--card"),
         }],
       },
       options: {
@@ -2637,13 +2687,13 @@
         labels: serie.map((p) => fmtMesAbrev(p.mes)),
         datasets: [{
           data: datos.map((v) => Math.round(v * 100) / 100),
-          borderColor: "#1B2A4A",
+          borderColor: cssVar("--ink"),
           borderWidth: 2,
           tension: 0.3,
           fill: false,
           pointRadius: 4,
-          pointBackgroundColor: datos.map((v) => (v >= 0 ? "#4F7A5C" : "#A6543A")),
-          pointBorderColor: "#FFFFFF",
+          pointBackgroundColor: datos.map((v) => (v >= 0 ? cssVar("--sage") : cssVar("--rust"))),
+          pointBorderColor: cssVar("--card"),
         }],
       },
       options: {
